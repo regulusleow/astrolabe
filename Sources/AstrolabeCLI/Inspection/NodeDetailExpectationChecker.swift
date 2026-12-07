@@ -88,11 +88,10 @@ struct NodeDetailExpectationChecker {
         ]
             .compactMap { $0 as? String }
             .filter { !$0.isEmpty }
-        if isSemanticDetail,
-           attribute["attrTypeName"] as? String == "measurement",
+        if attribute["attrTypeName"] as? String == "measurement",
            let measurement = attribute["value"] as? [String: Any],
            let value = measurement["value"] as? NSNumber {
-            values.insert(value.stringValue, at: 0)
+            values.insert(value.stringValue, at: isSemanticDetail ? 0 : values.count)
         }
         return values
     }

@@ -48,7 +48,8 @@ private struct AppKitInspectionStrategy:
     }
 
     func semantics(forIdentifier identifier: String, appId: String) -> NodeDetailAttributeSemantics? {
-        guard identifier.hasPrefix("common."), let name = identifier.split(separator: ".").last else { return nil }
+        guard identifier.hasPrefix("common.") || identifier.hasPrefix("macos."),
+              let name = identifier.split(separator: ".").last else { return nil }
         return NodeDetailAttributeSemantics(name: String(name), path: identifier)
     }
 }

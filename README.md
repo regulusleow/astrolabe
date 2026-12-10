@@ -114,6 +114,8 @@ npm run uninstall:claude-code
 
 For a native AppKit Debug app on macOS 15 or later, [embed the Apple runtime](https://github.com/regulusleow/astrolabe-runtime-ios#native-macos-debug-apps) and open the target window. Use `list-apps`, `capture-hierarchy`, `find-nodes`, and `inspect-node` or their MCP equivalents. The `macos` app record advertises the supported inspection operations.
 
+For a window PNG, pass a window root `oid` from `capture-hierarchy` as `--target-id` to `capture-screenshot` or as `targetIdentifier` to the MCP `capture_screenshot` tool. With one visible window, the selector is optional. The Host needs Screen Recording permission. The result includes the window's screen frame and image scale.
+
 ## Quick Start
 
 Launch a Debug build that includes a supported Runtime SDK and keep it in the

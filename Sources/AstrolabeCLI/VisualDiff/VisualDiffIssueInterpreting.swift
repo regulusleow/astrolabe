@@ -51,8 +51,10 @@ package protocol VisualDiffIssueInterpreting {
     func suspectedIssues(for node: [String: Any], appId: String) -> [String]
 }
 
-struct PlatformNeutralVisualDiffIssueInterpreter: VisualDiffIssueInterpreting {
-    func interpretation(
+package struct PlatformNeutralVisualDiffIssueInterpreter: VisualDiffIssueInterpreting {
+    package init() {}
+
+    package func interpretation(
         for node: [String: Any],
         suspectedIssues: [String],
         appId: String
@@ -66,15 +68,15 @@ struct PlatformNeutralVisualDiffIssueInterpreter: VisualDiffIssueInterpreting {
         )
     }
 
-    func categoryRank(for category: String, appId: String) -> Int {
+    package func categoryRank(for category: String, appId: String) -> Int {
         0
     }
 
-    func semanticWeight(for node: [String: Any], appId: String) -> Double {
+    package func semanticWeight(for node: [String: Any], appId: String) -> Double {
         0.5
     }
 
-    func suspectedIssues(for node: [String: Any], appId: String) -> [String] {
+    package func suspectedIssues(for node: [String: Any], appId: String) -> [String] {
         node["baselineSuspectedIssues"] as? [String] ?? []
     }
 }

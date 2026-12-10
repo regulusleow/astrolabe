@@ -166,6 +166,9 @@ struct ScreenshotCommandGroup: CLICommandHandling {
     private func buildComparison(appId: String, command: ScreenshotComparisonCommand) throws -> [String: Any] {
         let rawPayload = try captureWorkflow.capture(appId: appId, options: command.captureOptions)
         let needsHierarchy = command.includeNodes || !command.ignoreNodeOids.isEmpty || !command.ignoreNodeQueries.isEmpty
+        if needsHierarchy, let screenshot = rawPayload["screenshot"] as? [String: Any], screenshot["windowId"] != nil {
+            throw CLIError.invalidArgument("Node-based screenshot comparison requires a display-wide screenshot")
+        }
         let hierarchy = needsHierarchy ? try service.fetchHierarchy(appId: appId) : nil
         let ignoreResolution: ScreenshotIgnoreRegionResolution
         let queryResolution: ScreenshotNodeQueryIgnoreResolution

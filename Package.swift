@@ -136,6 +136,7 @@ let package = Package(
             dependencies: [
                 "AstrolabeCLI",
                 "AstrolabeRuntimeHostCore",
+                "AstrolabeScreenshotSupport",
                 .product(name: "AstrolabeProtocol", package: "astrolabe-protocol")
             ]
         ),

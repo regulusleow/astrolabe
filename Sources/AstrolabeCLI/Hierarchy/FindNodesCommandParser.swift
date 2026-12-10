@@ -18,6 +18,7 @@ struct FindNodesCommandParser {
         var oid: String?
         var className: String?
         var text: String?
+        var accessibilityIdentifier: String?
         var semanticRole: NodeSemanticRole?
         var visibleOnly = false
         var limit: Int?
@@ -42,6 +43,12 @@ struct FindNodesCommandParser {
                     throw CLIError.missingArgument("text")
                 }
                 text = arguments[index + 1]
+                index += 2
+            case "--accessibility-identifier":
+                guard index + 1 < arguments.count, !arguments[index + 1].isEmpty else {
+                    throw CLIError.missingArgument("accessibility identifier")
+                }
+                accessibilityIdentifier = arguments[index + 1]
                 index += 2
             case "--role":
                 guard index + 1 < arguments.count, !arguments[index + 1].isEmpty else {
@@ -79,6 +86,7 @@ struct FindNodesCommandParser {
                 oid: oid,
                 className: className,
                 text: text,
+                accessibilityIdentifier: accessibilityIdentifier,
                 semanticRole: semanticRole,
                 visibleOnly: visibleOnly,
                 limit: limit

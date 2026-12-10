@@ -53,6 +53,9 @@ type NodeQueryInput = {
   /** Text substring to match. */
   text?: string;
 
+  /** Exact accessibility identifier to match. */
+  accessibilityIdentifier?: string;
+
   /** Stable semantic role to match. */
   semanticRole?: NodeSemanticRole;
 
@@ -774,17 +777,21 @@ export function registerInspectorTools(
         oid: z.string().min(1).optional().describe("Opaque node ID to match exactly"),
         className: z.string().min(1).optional().describe("className substring to match, such as UILabel"),
         text: z.string().min(1).optional().describe("Text substring to match"),
+        accessibilityIdentifier: z.string().min(1).optional().describe("Accessibility identifier to match exactly, including case"),
         semanticRole: z.enum(semanticRoleValues).optional().describe("Stable semantic role to match"),
         visibleOnly: z.boolean().optional().describe("Whether to return only on-screen visible nodes"),
         limit: z.number().int().min(1).max(100).optional().describe("Maximum nodes per page; defaults to 50 and cannot exceed 100"),
         cursor: z.string().min(1).max(4096).optional().describe("Complete nextCursor returned by the previous page; subsequent pages read the same frozen snapshot, and appId and query filters must remain unchanged")
       }
     },
-    async ({ appId, snapshotId, oid, className, text, semanticRole, visibleOnly, limit, cursor, includeSemantics, windowId }) => {
+    async ({
+      appId, snapshotId, oid, className, text, accessibilityIdentifier, semanticRole,
+      visibleOnly, limit, cursor, includeSemantics, windowId
+    }) => {
       const args = ["find-nodes", appId];
       appendSnapshotId(args, snapshotId);
       appendSemanticCapture(args, includeSemantics, windowId);
-      appendNodeQueryArgs(args, { oid, className, text, semanticRole, visibleOnly, limit });
+      appendNodeQueryArgs(args, { oid, className, text, accessibilityIdentifier, semanticRole, visibleOnly, limit });
       if (cursor) {
         args.push("--cursor", cursor);
       }
@@ -1030,6 +1037,9 @@ function appendNodeQueryArgs(args: string[], input: NodeQueryInput): void {
   }
   if (input.text) {
     args.push("--text", input.text);
+  }
+  if (input.accessibilityIdentifier) {
+    args.push("--accessibility-identifier", input.accessibilityIdentifier);
   }
   if (input.semanticRole) {
     args.push("--role", input.semanticRole);

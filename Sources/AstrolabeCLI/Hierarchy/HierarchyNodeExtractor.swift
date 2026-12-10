@@ -163,6 +163,11 @@ struct HierarchyNodeExtractor {
         semanticRoleClassifier.roles(for: node)
     }
 
+    func accessibilityIdentifier(from node: [String: Any]) -> String? {
+        let accessibility = node["accessibility"] as? [String: Any]
+        return nodeIdentifier(from: accessibility?["identifier"])
+    }
+
     func numericValue(from value: Any?) -> Double? {
         if let number = value as? NSNumber {
             return number.doubleValue

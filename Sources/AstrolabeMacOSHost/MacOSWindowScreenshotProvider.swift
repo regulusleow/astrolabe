@@ -127,6 +127,7 @@ struct MacOSWindowScreenshotProvider: PlatformScreenshotProviding {
         let configuration = SCStreamConfiguration()
         configuration.width = pixelWidth
         configuration.height = pixelHeight
+        configuration.showsCursor = false
         configuration.ignoreShadowsSingleWindow = true
         configuration.includeChildWindows = false
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)

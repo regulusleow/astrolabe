@@ -80,28 +80,27 @@ struct BaselineCommandGroup: CLICommandHandling {
             appId: appId,
             arguments: Array(arguments.dropFirst(2))
         )
-        let screenshotPayload = try captureWorkflow.capture(appId: appId, options: command.captureOptions)
-        let hierarchy = try service.fetchHierarchy(appId: appId)
+        let capture = try captureWorkflow.capture(appId: appId, options: command.captureOptions)
+        let hierarchy = try capture.windowHierarchy() ?? service.fetchHierarchy(appId: appId)
         let ignoreResolution = ignoreRegionResolver.resolve(
             hierarchy: hierarchy,
             nodeOids: command.ignoreNodeOids,
-            screenshotScale: ScreenshotPayloadMetadata(rawPayload: screenshotPayload).scale
+            screenshot: capture.metadata
         )
-        let dimensions = ScreenshotPayloadMetadata(rawPayload: screenshotPayload).dimensions
-            ?? (width: 0, height: 0)
+        let dimensions = capture.metadata.dimensions ?? (width: 0, height: 0)
         let maskResolution = namedMaskResolverRegistry.resolve(
             platform: try service.platform(for: appId),
             maskNames: command.ignoreMaskNames,
             imageWidth: dimensions.width,
             imageHeight: dimensions.height,
-            screenshotScale: ScreenshotPayloadMetadata(rawPayload: screenshotPayload).scale
+            screenshotScale: capture.metadata.scale
         )
         let queryResolution = queryIgnoreResolver.resolve(
             hierarchy: hierarchy,
             queries: command.ignoreNodeQueries,
-            screenshotScale: ScreenshotPayloadMetadata(rawPayload: screenshotPayload).scale
+            screenshot: capture.metadata
         )
-        let nodeIndex = baselineNodeIndexBuilder.buildIndex(from: hierarchy)
+        let nodeIndex = baselineNodeIndexBuilder.buildIndex(from: hierarchy, screenshot: capture.metadata)
         let nodeDetailIndex = try baselineNodeDetailIndexBuilder.buildIndex(
             nodes: nodeIndex["nodes"] as? [[String: Any]] ?? [],
             appId: appId,
@@ -111,7 +110,7 @@ struct BaselineCommandGroup: CLICommandHandling {
         )
         let payload = try baselineStore.record(
             appId: appId,
-            screenshotPayload: screenshotPayload,
+            screenshotPayload: capture.payload,
             hierarchy: hierarchy,
             nodeIndex: nodeIndex,
             nodeDetailIndex: nodeDetailIndex,
@@ -139,21 +138,22 @@ struct BaselineCommandGroup: CLICommandHandling {
                 baseline.screenshotPath
             ] + ignoreRegionArguments(from: baseline.ignoreRegions) + baselineCommand.comparisonArguments
         )
-        let rawPayload = try captureWorkflow.capture(appId: appId, options: comparisonCommand.captureOptions)
+        let capture = try captureWorkflow.capture(appId: appId, options: comparisonCommand.captureOptions)
+        try baseline.validateCapture(capture, appID: appId, targetIdentifier: comparisonCommand.captureOptions.targetIdentifier)
         let needsHierarchy = comparisonCommand.includeNodes || !comparisonCommand.ignoreNodeOids.isEmpty || !comparisonCommand.ignoreNodeQueries.isEmpty
-        let hierarchy = needsHierarchy ? try service.fetchHierarchy(appId: appId) : nil
+        let hierarchy = needsHierarchy ? try capture.windowHierarchy() ?? service.fetchHierarchy(appId: appId) : nil
         let ignoreResolution: ScreenshotIgnoreRegionResolution
         let queryResolution: ScreenshotNodeQueryIgnoreResolution
         if let hierarchy {
             ignoreResolution = ignoreRegionResolver.resolve(
                 hierarchy: hierarchy,
                 nodeOids: comparisonCommand.ignoreNodeOids,
-                screenshotScale: ScreenshotPayloadMetadata(rawPayload: rawPayload).scale
+                screenshot: capture.metadata
             )
             queryResolution = queryIgnoreResolver.resolve(
                 hierarchy: hierarchy,
                 queries: comparisonCommand.ignoreNodeQueries,
-                screenshotScale: ScreenshotPayloadMetadata(rawPayload: rawPayload).scale
+                screenshot: capture.metadata
             )
         } else {
             ignoreResolution = .empty
@@ -162,7 +162,7 @@ struct BaselineCommandGroup: CLICommandHandling {
         let resolvedComparisonCommand = comparisonCommand.addingIgnoreRegions(ignoreResolution.ignoreRegions + queryResolution.ignoreRegions)
         var comparison = try screenshotComparisonBuilder.buildComparison(
             platform: try service.platform(for: appId),
-            rawPayload: rawPayload,
+            rawPayload: capture.payload,
             command: resolvedComparisonCommand
         )
         let ignoredNodeRegions = baseline.ignoredNodeRegions + ignoreResolution.ignoredNodeRegions
@@ -182,6 +182,7 @@ struct BaselineCommandGroup: CLICommandHandling {
                 visualDifferenceNodeMatcher.matchAffectedNodes(
                     hierarchy: hierarchy,
                     comparison: comparison,
+                    screenshot: capture.metadata,
                     nodeLimit: comparisonCommand.nodeLimit
                 )
             ) { _, new in new }

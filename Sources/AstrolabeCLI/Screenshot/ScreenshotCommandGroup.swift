@@ -81,7 +81,7 @@ struct ScreenshotCommandGroup: CLICommandHandling {
             arguments: Array(arguments.dropFirst(2))
         )
         let payload = try captureResultBuilder.buildPayload(
-            rawPayload: captureWorkflow.capture(appId: appId, options: command.captureOptions),
+            rawPayload: captureWorkflow.capture(appId: appId, options: command.captureOptions).payload,
             outputPath: command.outputPath
         )
         return CLICommandResponse.success(command: "capture-screenshot", data: payload)
@@ -114,7 +114,7 @@ struct ScreenshotCommandGroup: CLICommandHandling {
                 baseline: baseline
             )
         ).includingAffectedNodes()
-        var comparison = try buildComparison(appId: appId, command: command)
+        var comparison = try buildComparison(appId: appId, command: command, baseline: baseline)
         if let baseline {
             let currentNodes = comparison["affectedNodes"] as? [[String: Any]] ?? []
             comparison["baselineNodeComparison"] = try baselineNodeComparisonWorkflow.buildComparison(
@@ -163,25 +163,25 @@ struct ScreenshotCommandGroup: CLICommandHandling {
         }
     }
 
-    private func buildComparison(appId: String, command: ScreenshotComparisonCommand) throws -> [String: Any] {
-        let rawPayload = try captureWorkflow.capture(appId: appId, options: command.captureOptions)
+    private func buildComparison(
+        appId: String, command: ScreenshotComparisonCommand, baseline: LoadedBaseline? = nil
+    ) throws -> [String: Any] {
+        let capture = try captureWorkflow.capture(appId: appId, options: command.captureOptions)
+        try baseline?.validateCapture(capture, appID: appId, targetIdentifier: command.captureOptions.targetIdentifier)
         let needsHierarchy = command.includeNodes || !command.ignoreNodeOids.isEmpty || !command.ignoreNodeQueries.isEmpty
-        if needsHierarchy, let screenshot = rawPayload["screenshot"] as? [String: Any], screenshot["windowId"] != nil {
-            throw CLIError.invalidArgument("Node-based screenshot comparison requires a display-wide screenshot")
-        }
-        let hierarchy = needsHierarchy ? try service.fetchHierarchy(appId: appId) : nil
+        let hierarchy = needsHierarchy ? try capture.windowHierarchy() ?? service.fetchHierarchy(appId: appId) : nil
         let ignoreResolution: ScreenshotIgnoreRegionResolution
         let queryResolution: ScreenshotNodeQueryIgnoreResolution
         if let hierarchy {
             ignoreResolution = ignoreRegionResolver.resolve(
                 hierarchy: hierarchy,
                 nodeOids: command.ignoreNodeOids,
-                screenshotScale: ScreenshotPayloadMetadata(rawPayload: rawPayload).scale
+                screenshot: capture.metadata
             )
             queryResolution = queryIgnoreResolver.resolve(
                 hierarchy: hierarchy,
                 queries: command.ignoreNodeQueries,
-                screenshotScale: ScreenshotPayloadMetadata(rawPayload: rawPayload).scale
+                screenshot: capture.metadata
             )
         } else {
             ignoreResolution = .empty
@@ -190,7 +190,7 @@ struct ScreenshotCommandGroup: CLICommandHandling {
         let comparisonCommand = command.addingIgnoreRegions(ignoreResolution.ignoreRegions + queryResolution.ignoreRegions)
         var comparison = try comparisonBuilder.buildComparison(
             platform: try service.platform(for: appId),
-            rawPayload: rawPayload,
+            rawPayload: capture.payload,
             command: comparisonCommand
         )
         if !command.ignoreNodeOids.isEmpty {
@@ -207,6 +207,7 @@ struct ScreenshotCommandGroup: CLICommandHandling {
                 visualDifferenceNodeMatcher.matchAffectedNodes(
                     hierarchy: hierarchy,
                     comparison: comparison,
+                    screenshot: capture.metadata,
                     nodeLimit: command.nodeLimit
                 )
             ) { _, new in new }

@@ -20,7 +20,8 @@ struct BaselineNodeDetailComparisonBuilder {
     func compare(
         appId: String,
         baselineDetail: [String: Any]?,
-        currentDetail: [String: Any]?
+        currentDetail: [String: Any]?,
+        ignoringScreenFrame: Bool = false
     ) -> [[String: Any]] {
         guard let baselineAttributes = semanticAttributes(from: baselineDetail),
               let currentAttributes = semanticAttributes(from: currentDetail) else {
@@ -29,7 +30,9 @@ struct BaselineNodeDetailComparisonBuilder {
 
         let semanticNames = Set(baselineAttributes.keys).union(currentAttributes.keys).sorted()
         return semanticNames.compactMap { semanticName in
-            change(
+            let path = (currentAttributes[semanticName] ?? baselineAttributes[semanticName])?["semanticPath"] as? String
+            if ignoringScreenFrame, path == "common.layout.frameInScreen" { return nil }
+            return change(
                 semanticName: semanticName,
                 appId: appId,
                 baselineAttribute: baselineAttributes[semanticName],

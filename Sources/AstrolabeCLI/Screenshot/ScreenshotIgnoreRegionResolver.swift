@@ -45,13 +45,12 @@ struct ScreenshotIgnoreRegionResolver {
     func resolve(
         hierarchy: [String: Any],
         nodeOids: [String],
-        screenshotScale: Double
+        screenshot: ScreenshotPayloadMetadata
     ) -> ScreenshotIgnoreRegionResolution {
         guard !nodeOids.isEmpty else {
             return .empty
         }
 
-        let scale = max(screenshotScale, 0.0001)
         let records = extractor.collectNodeRecords(in: hierarchy)
         var ignoreRegions: [ScreenshotIgnoreRegion] = []
         var ignoredNodeRegions: [[String: Any]] = []
@@ -59,7 +58,7 @@ struct ScreenshotIgnoreRegionResolver {
 
         for oid in nodeOids {
             guard let record = records.first(where: { self.oid(from: $0.node) == oid }),
-                  let region = regionBuilder.ignoreRegion(from: record, scale: scale) else {
+                  let region = regionBuilder.ignoreRegion(from: record, screenshot: screenshot) else {
                 unresolvedNodeOids.append(oid)
                 continue
             }

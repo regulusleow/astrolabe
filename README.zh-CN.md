@@ -104,6 +104,8 @@ npm run uninstall:claude-code
 
 截取窗口 PNG 时，把 `capture-hierarchy` 返回的窗口根节点 `oid` 传给 `capture-screenshot --target-id`，或传给 MCP `capture_screenshot` 的 `targetIdentifier`。只有一个可见窗口时可省略选择参数。Host 需要屏幕录制权限，结果包含窗口的屏幕坐标和图像缩放比例。
 
+`record-baseline`、`compare-baseline`、`inspect-diff` 及对应 MCP 工具沿用同一个窗口选择参数。基线只索引目标窗口；重启 App 后，对比时传入当前窗口的 `oid`。差异节点和节点忽略区均以窗口图像为坐标基准。
+
 ## 快速开始
 
 启动包含受支持 Runtime SDK 的 Debug 构建，抓取 UI 时保持 App 正在前台运行。先发现 App：

@@ -116,6 +116,8 @@ For a native AppKit Debug app on macOS 15 or later, [embed the Apple runtime](ht
 
 For a window PNG, pass a window root `oid` from `capture-hierarchy` as `--target-id` to `capture-screenshot` or as `targetIdentifier` to the MCP `capture_screenshot` tool. With one visible window, the selector is optional. The Host needs Screen Recording permission. The result includes the window's screen frame and image scale.
 
+Use the same window selector with `record-baseline`, `compare-baseline`, and `inspect-diff` or their MCP equivalents. Only the selected window is indexed. After restarting the app, use its current window `oid` when comparing. Node differences and ignore regions use window image coordinates.
+
 ## Quick Start
 
 Launch a Debug build that includes a supported Runtime SDK and keep it in the

@@ -117,6 +117,7 @@ struct VisualDiffInspectionBuilder {
         if let frameInPixels = node["frameInPixels"] {
             result["frameInPixels"] = frameInPixels
         }
+        result["frameInWindow"] = node["frameInWindow"]
         if let dominantCategory = node["dominantCategory"] {
             result["dominantCategory"] = dominantCategory
         }

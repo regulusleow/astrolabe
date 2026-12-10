@@ -14,12 +14,16 @@ struct ScreenshotPayloadMetadata {
     /// Screenshot pixel dimensions, or nil when the payload lacks valid dimensions.
     let dimensions: (width: Int, height: Int)?
 
+    /// Opaque window root ID for a window screenshot.
+    let windowID: String?
+
+    /// Window screenshot rectangle in logical screen coordinates.
+    let windowFrame: CGRect?
+
     init(rawPayload: [String: Any]) {
-        guard let screenshot = rawPayload["screenshot"] as? [String: Any] else {
-            scale = 1
-            dimensions = nil
-            return
-        }
+        let screenshot = rawPayload["screenshot"] as? [String: Any] ?? [:]
+        windowID = screenshot["windowId"] as? String
+        windowFrame = windowID == nil ? nil : Self.rect(from: screenshot["frameInScreen"])
         scale = Self.doubleValue(from: screenshot["scale"]) ?? 1
         if let width = Self.intValue(from: screenshot["width"]),
            let height = Self.intValue(from: screenshot["height"]),
@@ -29,6 +33,36 @@ struct ScreenshotPayloadMetadata {
         } else {
             dimensions = nil
         }
+    }
+
+    func frameInWindow(from value: Any?) -> [String: Any]? {
+        guard let windowFrame, let rect = Self.rect(from: value) else { return nil }
+        return Self.rectFields(rect.offsetBy(dx: -windowFrame.minX, dy: -windowFrame.minY))
+    }
+
+    func pixelFrame(from value: Any?) -> CGRect? {
+        guard let rect = Self.rect(from: value), scale.isFinite else { return nil }
+        let scale = max(scale, 0.0001)
+        let origin = windowFrame?.origin ?? .zero
+        let pixels = CGRect(x: (rect.minX - origin.x) * scale, y: (rect.minY - origin.y) * scale,
+                            width: rect.width * scale, height: rect.height * scale)
+        guard windowFrame != nil, let dimensions else { return pixels }
+        let visible = pixels.intersection(CGRect(x: 0, y: 0, width: dimensions.width, height: dimensions.height))
+        return visible.isEmpty ? nil : visible
+    }
+
+    static func rect(from value: Any?) -> CGRect? {
+        guard let fields = value as? [String: Any],
+              let x = doubleValue(from: fields["x"]), let y = doubleValue(from: fields["y"]),
+              let width = doubleValue(from: fields["width"]), let height = doubleValue(from: fields["height"]),
+              x.isFinite, y.isFinite, width.isFinite, height.isFinite, width > 0, height > 0 else {
+            return nil
+        }
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    static func rectFields(_ rect: CGRect) -> [String: Any] {
+        ["x": Double(rect.minX), "y": Double(rect.minY), "width": Double(rect.width), "height": Double(rect.height)]
     }
 
     private static func doubleValue(from value: Any?) -> Double? {

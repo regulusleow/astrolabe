@@ -78,7 +78,8 @@ struct BaselineNodeComparisonBuilder {
         let detailChanges = detailComparisonBuilder.compare(
             appId: appId,
             baselineDetail: matchingDetail(for: match.baselineNode, in: baselineNodeDetails),
-            currentDetail: matchingDetail(for: currentNode, in: currentNodeDetails)
+            currentDetail: matchingDetail(for: currentNode, in: currentNodeDetails),
+            ignoringScreenFrame: comparisonFrameField(match.baselineNode, currentNode) == "frameInWindow"
         )
         let changes = nodeChanges + detailChanges
         let suspectedIssues = uniqueIssues(from: changes)
@@ -278,8 +279,9 @@ struct BaselineNodeComparisonBuilder {
         currentNode: [String: Any],
         changes: inout [[String: Any]]
     ) {
-        guard let expectedFrame = baselineNode["frame"] as? [String: Any],
-              let actualFrame = currentNode["frame"] as? [String: Any] else {
+        let field = comparisonFrameField(baselineNode, currentNode)
+        guard let expectedFrame = baselineNode[field] as? [String: Any],
+              let actualFrame = currentNode[field] as? [String: Any] else {
             return
         }
         for key in ["x", "y", "width", "height"] {
@@ -289,7 +291,7 @@ struct BaselineNodeComparisonBuilder {
                 continue
             }
             changes.append([
-                "field": "frame.\(key)",
+                "field": "\(field).\(key)",
                 "issue": "frameChanged",
                 "expected": expected,
                 "actual": actual,
@@ -309,7 +311,7 @@ struct BaselineNodeComparisonBuilder {
             "frame": node["frame"] ?? [:],
             "hierarchyPath": node["hierarchyPath"] as? String ?? ""
         ]
-        for field in ["visible", "alpha", "backgroundColorHex"] {
+        for field in ["visible", "alpha", "backgroundColorHex", "frameInWindow"] {
             if let value = node[field] {
                 result[field] = value
             }
@@ -346,8 +348,9 @@ struct BaselineNodeComparisonBuilder {
     }
 
     private func frameDistance(from lhs: [String: Any], to rhs: [String: Any]) -> Double {
-        guard let lhsFrame = frame(from: lhs),
-              let rhsFrame = frame(from: rhs) else {
+        let field = comparisonFrameField(lhs, rhs)
+        guard let lhsFrame = frame(from: lhs[field]),
+              let rhsFrame = frame(from: rhs[field]) else {
             return Double.greatestFiniteMagnitude
         }
         let centerDistance = abs(lhsFrame.centerX - rhsFrame.centerX) + abs(lhsFrame.centerY - rhsFrame.centerY)
@@ -355,8 +358,12 @@ struct BaselineNodeComparisonBuilder {
         return centerDistance + sizeDistance
     }
 
-    private func frame(from node: [String: Any]) -> BaselineNodeFrame? {
-        guard let frame = node["frame"] as? [String: Any],
+    private func comparisonFrameField(_ lhs: [String: Any], _ rhs: [String: Any]) -> String {
+        lhs["frameInWindow"] != nil && rhs["frameInWindow"] != nil ? "frameInWindow" : "frame"
+    }
+
+    private func frame(from value: Any?) -> BaselineNodeFrame? {
+        guard let frame = value as? [String: Any],
               let x = numericValue(from: frame["x"]),
               let y = numericValue(from: frame["y"]),
               let width = numericValue(from: frame["width"]),

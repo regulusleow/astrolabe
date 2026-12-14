@@ -22,9 +22,10 @@ struct VisualDiffInspectionBuilder {
         let affectedNodes = (comparison["affectedNodes"] as? [[String: Any]] ?? []).map {
             enrichedNode($0, baselineComparisons: baselineComparisons)
         }
+        let isWindowCapture = affectedNodes.first?["frameInWindow"] != nil
         let likelyCauses = affectedNodes
             .map { likelyCause(from: $0, appId: appId ?? "") }
-            .sorted { sortLikelyCauses($0, $1, appId: appId ?? "") }
+            .sorted { sortLikelyCauses($0, $1, appId: appId ?? "", isWindowCapture: isWindowCapture) }
         let regionSummaries = regionSummaries(
             regions: comparison["mismatchRegions"] as? [[String: Any]] ?? [],
             likelyCauses: likelyCauses
@@ -117,6 +118,7 @@ struct VisualDiffInspectionBuilder {
         if let frameInPixels = node["frameInPixels"] {
             result["frameInPixels"] = frameInPixels
         }
+        result["frameInWindow"] = node["frameInWindow"]
         if let dominantCategory = node["dominantCategory"] {
             result["dominantCategory"] = dominantCategory
         }
@@ -129,7 +131,8 @@ struct VisualDiffInspectionBuilder {
     private func sortLikelyCauses(
         _ lhs: [String: Any],
         _ rhs: [String: Any],
-        appId: String
+        appId: String,
+        isWindowCapture: Bool
     ) -> Bool {
         let lhsBaselineChangeCount = numericValue(from: lhs["baselineChangeCount"])
         let rhsBaselineChangeCount = numericValue(from: rhs["baselineChangeCount"])
@@ -162,6 +165,8 @@ struct VisualDiffInspectionBuilder {
         if lhsRegion != rhsRegion {
             return lhsRegion < rhsRegion
         }
+        // Stable sorting preserves the matcher's geometry and control order for window captures.
+        if isWindowCapture { return false }
         return (nodeIdentifier(from: lhs["oid"]) ?? "") < (nodeIdentifier(from: rhs["oid"]) ?? "")
     }
 

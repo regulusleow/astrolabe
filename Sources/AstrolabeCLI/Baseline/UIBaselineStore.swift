@@ -17,6 +17,15 @@ struct LoadedBaseline {
     /// Absolute path to the expected screenshot PNG.
     let screenshotPath: String
 
+    /// Runtime instance used to record the baseline.
+    let recordedAppID: String?
+
+    /// Bundle identity of the app used to record a window baseline.
+    let windowApplicationIdentifier: String?
+
+    /// Screenshot coordinate system and capture target from the manifest.
+    let screenshotMetadata: ScreenshotPayloadMetadata
+
     /// Reusable screenshot ignore regions stored in the baseline manifest.
     let ignoreRegions: [ScreenshotIgnoreRegion]
 
@@ -46,6 +55,30 @@ struct LoadedBaseline {
 
     /// Node-detail semantic summaries saved during baseline recording.
     let baselineNodeDetails: [[String: Any]]
+
+    func validateCapture(_ capture: ScreenshotCapture, appID: String, targetIdentifier: String?) throws {
+        guard let recordedWindowID = screenshotMetadata.windowID else {
+            if capture.metadata.windowID != nil {
+                throw CLIError.invalidBaseline("Record a window baseline before comparing a window screenshot")
+            }
+            return
+        }
+        guard let windowApplicationIdentifier else {
+            throw CLIError.invalidBaseline("Re-record this window baseline to scope its node index to the captured window")
+        }
+        let app = capture.payload["app"] as? [String: Any]
+        guard let currentWindowID = capture.metadata.windowID,
+              app?["bundleIdentifier"] as? String == windowApplicationIdentifier else {
+            throw CLIError.invalidBaseline("The screenshot must come from a window of the baseline application")
+        }
+        if recordedAppID == appID {
+            guard currentWindowID == recordedWindowID else {
+                throw CLIError.invalidBaseline("The selected window does not match the baseline window")
+            }
+        } else if targetIdentifier == nil {
+            throw CLIError.invalidArgument("Specify the current window oid with --target-id when comparing across app instances")
+        }
+    }
 }
 
 struct UIBaselineStore {
@@ -95,7 +128,7 @@ struct UIBaselineStore {
         try writeJSONObject(nodeIndex, to: nodeIndexURL)
         try writeJSONObject(nodeDetailIndex, to: nodeDetailIndexURL)
 
-        let manifest: [String: Any] = [
+        var manifest: [String: Any] = [
             "schemaVersion": Self.schemaVersion,
             "kind": "astrolabe-baseline",
             "name": command.name,
@@ -119,6 +152,9 @@ struct UIBaselineStore {
                 "failedDetailCount": nodeDetailIndex["failedDetailCount"] ?? 0
             ]
         ]
+        if screenshotMetadata["windowId"] != nil, let app = hierarchy["app"] as? [String: Any] {
+            manifest["windowApplicationIdentifier"] = app["bundleIdentifier"]
+        }
         try writeJSONObject(manifest, to: manifestURL)
 
         return [
@@ -171,6 +207,9 @@ struct UIBaselineStore {
             manifestPath: manifestURL.standardizedFileURL.path,
             name: manifest["name"] as? String ?? "",
             screenshotPath: screenshotURL.standardizedFileURL.path,
+            recordedAppID: manifest["appId"] as? String,
+            windowApplicationIdentifier: manifest["windowApplicationIdentifier"] as? String,
+            screenshotMetadata: ScreenshotPayloadMetadata(rawPayload: manifest),
             ignoreRegions: try ignoreRegions(from: manifest),
             ignoredNodeRegions: ignoredNodeRegions(from: manifest),
             ignoredMaskRegions: ignoredMaskRegions(from: manifest),

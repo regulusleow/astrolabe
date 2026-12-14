@@ -131,12 +131,22 @@ let package = Package(
             ],
             path: "Sources/AstrolabeIOSHost"
         ),
+        .target(
+            name: "AstrolabeMacOSHost",
+            dependencies: [
+                "AstrolabeCLI",
+                "AstrolabeRuntimeHostCore",
+                "AstrolabeScreenshotSupport",
+                .product(name: "AstrolabeProtocol", package: "astrolabe-protocol")
+            ]
+        ),
         .executableTarget(
             name: "AstrolabeExecutable",
             dependencies: [
                 "AstrolabeAndroidPlatform",
                 "AstrolabeCLI",
-                "AstrolabeIOSHost"
+                "AstrolabeIOSHost",
+                "AstrolabeMacOSHost"
             ],
             path: "Sources/AstrolabeExecutable"
         ),
@@ -197,6 +207,10 @@ let package = Package(
             name: "AstrolabeAndroidPlatformTests",
             dependencies: ["AstrolabeAndroidPlatform"],
             path: "Tests/AstrolabeAndroidPlatformTests"
+        ),
+        .testTarget(
+            name: "AstrolabeMacOSHostTests",
+            dependencies: ["AstrolabeCLI", "AstrolabeMacOSHost", "AstrolabeRuntimeHostCore"]
         ),
         .testTarget(
             name: "AstrolabeIOSHostTests",

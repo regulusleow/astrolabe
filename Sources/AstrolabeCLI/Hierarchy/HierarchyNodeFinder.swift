@@ -17,6 +17,9 @@ struct HierarchyNodeQuery {
     /// Text substring to match.
     let text: String?
 
+    /// Exact accessibility identifier to match.
+    let accessibilityIdentifier: String?
+
     /// Stable semantic role to match.
     let semanticRole: NodeSemanticRole?
 
@@ -30,6 +33,7 @@ struct HierarchyNodeQuery {
         oid: String?,
         className: String?,
         text: String?,
+        accessibilityIdentifier: String? = nil,
         semanticRole: NodeSemanticRole? = nil,
         visibleOnly: Bool,
         limit: Int?
@@ -37,6 +41,7 @@ struct HierarchyNodeQuery {
         self.oid = oid
         self.className = className
         self.text = text
+        self.accessibilityIdentifier = accessibilityIdentifier
         self.semanticRole = semanticRole
         self.visibleOnly = visibleOnly
         self.limit = limit
@@ -52,7 +57,7 @@ struct HierarchyNodeQuery {
         if let text, !text.isEmpty {
             return true
         }
-        if semanticRole != nil {
+        if accessibilityIdentifier != nil || semanticRole != nil {
             return true
         }
         return false
@@ -70,6 +75,9 @@ struct HierarchyNodeQuery {
         }
         if let text, !text.isEmpty {
             result["text"] = text
+        }
+        if let accessibilityIdentifier {
+            result["accessibilityIdentifier"] = accessibilityIdentifier
         }
         if let semanticRole {
             result["semanticRole"] = semanticRole.rawValue
@@ -219,14 +227,18 @@ struct HierarchyNodeFinder {
     }
 
     private func paginationQueryFingerprint(appId: String, query: HierarchyNodeQuery) -> String {
-        cursorCodec.fingerprint([
+        var parts = [
             "appId:\(appId)",
             "oid:\(query.oid ?? "")",
             "className:\(query.className?.lowercased() ?? "")",
             "text:\(query.text?.lowercased() ?? "")",
             "semanticRole:\(query.semanticRole?.rawValue ?? "")",
             "visibleOnly:\(query.visibleOnly)"
-        ])
+        ]
+        if let accessibilityIdentifier = query.accessibilityIdentifier {
+            parts.append("accessibilityIdentifier:\(accessibilityIdentifier)")
+        }
+        return cursorCodec.fingerprint(parts)
     }
 
     private func paginationSnapshotFingerprint(records: [HierarchyNodeRecord]) -> String {
@@ -258,6 +270,10 @@ struct HierarchyNodeFinder {
             if nodeText.range(of: text, options: [.caseInsensitive]) == nil {
                 return false
             }
+        }
+        if let accessibilityIdentifier = query.accessibilityIdentifier,
+           extractor.accessibilityIdentifier(from: node) != accessibilityIdentifier {
+            return false
         }
         if let semanticRole = query.semanticRole,
            !extractor.semanticRoles(from: node).contains(semanticRole) {

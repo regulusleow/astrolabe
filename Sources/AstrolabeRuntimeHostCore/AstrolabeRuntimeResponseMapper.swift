@@ -34,6 +34,7 @@ package struct AstrolabeRuntimeResponseMapper {
             }
         ]
         result["relations"] = snapshot.relations?.map(relationDictionary)
+        result["extensions"] = snapshot.extensions?.values.mapValues(valueMapper.jsonValue)
         if let capture = snapshot.semanticCapture {
             var metadata = encodedObject(capture)
             metadata.removeValue(forKey: "roots")

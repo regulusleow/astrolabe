@@ -108,7 +108,7 @@ package struct ScreenInspectionBuilder {
     }
 
     private func copyMetadata(from hierarchy: [String: Any], to inspection: inout [String: Any]) {
-        for key in ["app", "serverVersion", "hierarchyServerVersion"] {
+        for key in ["app", "serverVersion", "hierarchyServerVersion", "extensions"] {
             if let value = hierarchy[key] {
                 inspection[key] = value
             }

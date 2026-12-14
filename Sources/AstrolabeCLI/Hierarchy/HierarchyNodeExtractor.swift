@@ -19,6 +19,19 @@ struct HierarchyNodeRecord {
 
     /// Index of the current node among its siblings.
     let siblingIndex: Int
+
+    /// Native window that owns this render or semantic node, when known.
+    let windowID: String?
+
+    /// Intersection of clipping ancestors in screen points. Nil means no clip, null means empty.
+    var ancestorClipInScreen: CGRect?
+
+    /// Only clipping views restrict descendants, which may overflow other parents.
+    fileprivate var childClipInScreen: CGRect? {
+        guard node["clipsToBounds"] as? Bool == true else { return ancestorClipInScreen }
+        guard let frame = CGRect(fields: node["frame"]) else { return .null }
+        return ancestorClipInScreen?.intersection(frame) ?? frame
+    }
 }
 
 struct HierarchyNodeVisibility {
@@ -38,8 +51,10 @@ struct HierarchyNodeExtractor {
     }
 
     func collectNodeRecords(in hierarchy: [String: Any]) -> [HierarchyNodeRecord] {
-        collectNodeRecords(from: hierarchy["displayItems"], parentPath: "", depth: 0)
-            + collectNodeRecords(from: hierarchy["semanticItems"], parentPath: "semantic", depth: 0)
+        let capture = hierarchy["semanticCapture"] as? [String: Any]
+        return collectNodeRecords(from: hierarchy["displayItems"], parentPath: "", depth: 0, windowID: nil)
+            + collectNodeRecords(from: hierarchy["semanticItems"], parentPath: "semantic", depth: 0,
+                                 windowID: capture?["windowID"] as? String)
     }
 
     func isVisibleNode(_ node: [String: Any]) -> Bool {
@@ -158,6 +173,11 @@ struct HierarchyNodeExtractor {
         semanticRoleClassifier.roles(for: node)
     }
 
+    func accessibilityIdentifier(from node: [String: Any]) -> String? {
+        let accessibility = node["accessibility"] as? [String: Any]
+        return nodeIdentifier(from: accessibility?["identifier"])
+    }
+
     func numericValue(from value: Any?) -> Double? {
         if let number = value as? NSNumber {
             return number.doubleValue
@@ -203,7 +223,13 @@ struct HierarchyNodeExtractor {
         return result
     }
 
-    private func collectNodeRecords(from value: Any?, parentPath: String, depth: Int) -> [HierarchyNodeRecord] {
+    private func collectNodeRecords(
+        from value: Any?,
+        parentPath: String,
+        depth: Int,
+        windowID: String?,
+        ancestorClipInScreen: CGRect? = nil
+    ) -> [HierarchyNodeRecord] {
         guard let array = value as? [Any] else {
             return []
         }
@@ -216,17 +242,24 @@ struct HierarchyNodeExtractor {
             }
             let pathComponent = "\(dictionary["className"] as? String ?? "Unknown")[\(index)]"
             let hierarchyPath = parentPath.isEmpty ? pathComponent : "\(parentPath)/\(pathComponent)"
+            let isWindowRoot = parentPath.isEmpty && (dictionary["runtimeRole"] as? String == "window"
+                || semanticRoles(from: dictionary).contains(.window))
+            let owner = isWindowRoot ? nodeIdentifier(from: dictionary["oid"]) : windowID
             let record = HierarchyNodeRecord(
                 node: dictionary,
                 hierarchyPath: hierarchyPath,
                 depth: depth,
-                siblingIndex: index
+                siblingIndex: index,
+                windowID: owner,
+                ancestorClipInScreen: ancestorClipInScreen
             )
             result.append(record)
             result.append(contentsOf: collectNodeRecords(
                 from: dictionary["subitems"],
                 parentPath: hierarchyPath,
-                depth: depth + 1
+                depth: depth + 1,
+                windowID: owner,
+                ancestorClipInScreen: record.childClipInScreen
             ))
         }
         return result

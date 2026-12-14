@@ -45,13 +45,12 @@ struct ScreenshotNodeQueryIgnoreResolver {
     func resolve(
         hierarchy: [String: Any],
         queries: [HierarchyNodeQuery],
-        screenshotScale: Double
+        screenshot: ScreenshotPayloadMetadata
     ) -> ScreenshotNodeQueryIgnoreResolution {
         guard !queries.isEmpty else {
             return .empty
         }
 
-        let scale = max(screenshotScale, 0.0001)
         var ignoreRegions: [ScreenshotIgnoreRegion] = []
         var ignoredQueryRegions: [[String: Any]] = []
         var unresolvedIgnoreQueries: [[String: Any]] = []
@@ -67,7 +66,7 @@ struct ScreenshotNodeQueryIgnoreResolver {
 
             let resolvedCountBeforeQuery = ignoreRegions.count
             for (matchIndex, record) in selectedRecords.enumerated() {
-                guard let region = regionBuilder.ignoreRegion(from: record, scale: scale) else {
+                guard let region = regionBuilder.ignoreRegion(from: record, screenshot: screenshot) else {
                     continue
                 }
                 ignoreRegions.append(region)

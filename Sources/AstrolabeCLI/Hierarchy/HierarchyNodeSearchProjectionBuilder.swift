@@ -32,6 +32,9 @@ struct HierarchyNodeSearchProjectionBuilder {
         if let text = extractor.text(from: record.node) {
             projection["text"] = text
         }
+        if let identifier = extractor.accessibilityIdentifier(from: record.node) {
+            projection["accessibilityIdentifier"] = identifier
+        }
         return projection
     }
 }

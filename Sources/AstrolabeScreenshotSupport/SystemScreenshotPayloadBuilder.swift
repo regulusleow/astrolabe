@@ -52,7 +52,6 @@ package struct SystemScreenshotPayloadBuilder:
             "pixelWidth": imageMetadata.pixelWidth,
             "pixelHeight": imageMetadata.pixelHeight
         ]
-        screenshot.merge(sourceMetadata) { _, new in new }
         screenshot["scale"] = scale
         screenshot["pointWidth"] = pointDimension(
             pixels: imageMetadata.pixelWidth,
@@ -64,6 +63,7 @@ package struct SystemScreenshotPayloadBuilder:
             scale: scale,
             fallback: screen["height"]
         )
+        screenshot.merge(sourceMetadata) { _, new in new }
         return [
             "appId": appId,
             "serverVersion": hierarchy["serverVersion"] ?? NSNull(),

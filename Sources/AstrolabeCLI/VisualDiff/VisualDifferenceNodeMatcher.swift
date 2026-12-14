@@ -45,6 +45,13 @@ struct VisualDifferenceNodeMatcher {
                 if lhsNodeRatio != rhsNodeRatio {
                     return lhsNodeRatio > rhsNodeRatio
                 }
+                if screenshot.windowID != nil {
+                    let lhsPriority = windowTargetPriority(lhs)
+                    let rhsPriority = windowTargetPriority(rhs)
+                    if lhsPriority != rhsPriority {
+                        return lhsPriority > rhsPriority
+                    }
+                }
                 let lhsDepth = lhs["depth"] as? Int ?? 0
                 let rhsDepth = rhs["depth"] as? Int ?? 0
                 if lhsDepth != rhsDepth {
@@ -66,6 +73,13 @@ struct VisualDifferenceNodeMatcher {
             "omittedAffectedNodeCount": max(0, matches.count - returnedMatches.count),
             "affectedNodes": returnedMatches
         ]
+    }
+
+    // Resolve equal coverage before truncation so a control beats its internal drawing view.
+    private func windowTargetPriority(_ node: [String: Any]) -> Int {
+        let roles = node["semanticRoles"] as? [String] ?? []
+        if roles.contains(NodeSemanticRole.window.rawValue) { return 0 }
+        return roles.isEmpty ? 1 : 2
     }
 
     private func matchedNode(

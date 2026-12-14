@@ -20,7 +20,7 @@ struct ScreenshotCapture {
         guard var hierarchy = sourceHierarchy,
               let roots = hierarchy["displayItems"] as? [[String: Any]],
               let root = roots.first(where: { $0["oid"] as? String == windowID }),
-              let hierarchyFrame = ScreenshotPayloadMetadata.rect(from: root["frame"]),
+              let hierarchyFrame = CGRect(fields: root["frame"]),
               let screenshotFrame = metadata.windowFrame, metadata.scale > 0, metadata.scale.isFinite else {
             throw CLIError.invalidScreenshot("The window screenshot has no matching hierarchy")
         }

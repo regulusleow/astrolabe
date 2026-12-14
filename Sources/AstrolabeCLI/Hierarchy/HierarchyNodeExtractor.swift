@@ -22,6 +22,16 @@ struct HierarchyNodeRecord {
 
     /// Native window that owns this render or semantic node, when known.
     let windowID: String?
+
+    /// Intersection of clipping ancestors in screen points. Nil means no clip, null means empty.
+    var ancestorClipInScreen: CGRect?
+
+    /// Only clipping views restrict descendants, which may overflow other parents.
+    fileprivate var childClipInScreen: CGRect? {
+        guard node["clipsToBounds"] as? Bool == true else { return ancestorClipInScreen }
+        guard let frame = CGRect(fields: node["frame"]) else { return .null }
+        return ancestorClipInScreen?.intersection(frame) ?? frame
+    }
 }
 
 struct HierarchyNodeVisibility {
@@ -217,7 +227,8 @@ struct HierarchyNodeExtractor {
         from value: Any?,
         parentPath: String,
         depth: Int,
-        windowID: String?
+        windowID: String?,
+        ancestorClipInScreen: CGRect? = nil
     ) -> [HierarchyNodeRecord] {
         guard let array = value as? [Any] else {
             return []
@@ -239,14 +250,16 @@ struct HierarchyNodeExtractor {
                 hierarchyPath: hierarchyPath,
                 depth: depth,
                 siblingIndex: index,
-                windowID: owner
+                windowID: owner,
+                ancestorClipInScreen: ancestorClipInScreen
             )
             result.append(record)
             result.append(contentsOf: collectNodeRecords(
                 from: dictionary["subitems"],
                 parentPath: hierarchyPath,
                 depth: depth + 1,
-                windowID: owner
+                windowID: owner,
+                ancestorClipInScreen: record.childClipInScreen
             ))
         }
         return result

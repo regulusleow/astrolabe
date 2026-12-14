@@ -85,7 +85,7 @@ struct VisualDifferenceNodeMatcher {
     private func matchedNode(
         from record: HierarchyNodeRecord, regions: [IndexedRect], screenshot: ScreenshotPayloadMetadata
     ) -> [String: Any]? {
-        guard let nodeRect = screenshot.pixelFrame(from: record.node["frame"]) else {
+        guard let nodeRect = screenshot.pixelFrame(for: record) else {
             return nil
         }
 
@@ -119,7 +119,7 @@ struct VisualDifferenceNodeMatcher {
             return []
         }
         return regionDictionaries.enumerated().compactMap { index, region in
-            guard let rect = ScreenshotPayloadMetadata.rect(from: region) else {
+            guard let rect = CGRect(fields: region) else {
                 return nil
             }
             return IndexedRect(index: index, rect: rect)

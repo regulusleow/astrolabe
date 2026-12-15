@@ -3,7 +3,7 @@
 [English](README.md) | 简体中文
 
 Astrolabe 是一款面向 AI 编码智能体的运行时 UI 检查工具。它结合 Swift
-CLI、本地 MCP Server 和配套的 Agent Skill，用于检查和验证正在运行的移动端界面。
+CLI、本地 MCP Server 和配套的 Agent Skill，用于检查和验证正在运行的移动端和 macOS App。
 
 Android View 检查通过 [Astrolabe Runtime for Android](https://github.com/regulusleow/astrolabe-runtime-android) 提供。
 
@@ -16,6 +16,7 @@ Android View 检查通过 [Astrolabe Runtime for Android](https://github.com/reg
 - 获取原生分辨率截图，并与预期图片或已记录的 Baseline 进行比较。
 - 查询节点，并校验样式、布局和节点详情是否符合预期。
 - 通过冻结的页面快照，让相关层级操作始终基于同一个页面状态。
+- 显式启用后，可在 USB 连接的 iPhone Debug App 上激活 UIKit 控件和输入文本。
 - 在 Debug 构建中应用白名单内的内存临时表现补丁，并支持还原，不修改源代码或持久化状态。
 - 通过 CLI 命令、MCP Tools 和配套的 `astrolabe` Skill 提供一致的检查工作流。
 
@@ -131,6 +132,25 @@ astrolabe capture-screenshot <app-id> --output /tmp/screen.png --source auto --j
 
 安装后的 MCP Server 会向 Codex、OpenCode 和 Claude Code 提供相同的能力。配套 Skill 指导 AI
 进行只读界面检查，并依据开发者提供的设计参考进行一致性验收。
+
+### USB 真机上的 UIKit 操作
+
+用 USB 连接已配对且开启开发者模式的 iPhone，保持设备解锁，并让已签名的 Debug App 处于前台。
+嵌入 [Astrolabe Runtime iOS 2.5.0](https://github.com/regulusleow/astrolabe-runtime-ios/tree/2.5.0)，
+App 从后台回到前台后会恢复 Runtime 连接。
+
+将 `ASTROLABE_IOS_LLDB_DEBUG_APP` 设为与真机安装包匹配的本地 Debug `.app` 的绝对路径。使用 MCP 时，
+给 Astrolabe Server 配置该环境变量并重启客户端。用 `list-apps` 检查目标支持的操作，再从新快照中
+定位控件，取得 `app_id`、`snapshot_id` 和 `oid`。
+
+```bash
+astrolabe activate-control "$app_id" --snapshot-id "$snapshot_id" --oid "$oid" --json
+astrolabe input-text "$app_id" --snapshot-id "$snapshot_id" --oid "$oid" --json < test-input.txt
+```
+
+对应的 MCP 工具是 `activate_control` 和 `input_text`。CLI 从标准输入读取 UTF-8 文本，输入框需要先获得焦点，
+支持 `UITextField` 和 `UITextView`。密码和验证码请手动输入。执行后用新快照核对结果。解锁或切回 App 后，
+先重新发现目标并获取快照。若发送结果不确定，重试前先检查页面。
 
 ### SwiftUI
 

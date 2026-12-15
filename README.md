@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 Astrolabe is a runtime UI inspection tool for AI coding agents. It combines a
 Swift CLI, a local MCP server, and a packaged agent skill to inspect and verify
-running mobile interfaces.
+running mobile and macOS apps.
 
 Android View inspection uses
 [Astrolabe Runtime for Android](https://github.com/regulusleow/astrolabe-runtime-android).
@@ -21,6 +21,7 @@ Android View inspection uses
   or recorded baselines.
 - Query nodes and verify style, layout, and node-detail expectations.
 - Keep related hierarchy operations bound to a frozen page snapshot.
+- Activate UIKit controls and enter text in an opted-in Debug app on a USB iPhone.
 - Apply allowlisted, in-memory presentation patches in Debug builds and revert
   them without changing source code or persistent application state.
 - Expose the same inspection workflow through CLI commands, MCP tools, and the
@@ -145,8 +146,33 @@ and then cached for that snapshot. Screenshot and visual comparison commands
 always use the latest screen.
 
 The installed MCP server exposes the same capabilities to Codex, OpenCode, and
-Claude Code. The bundled skill guides read-only UI inspection and comparison
-with developer-provided design references.
+Claude Code. The bundled skill guides read-only design review and explicitly
+requested UIKit interaction tests on eligible USB Debug apps.
+
+### UIKit interaction on a USB iPhone
+
+Connect an unlocked, paired iPhone over USB with Developer Mode enabled. Run
+a signed Debug app in the foreground. Embed
+[Astrolabe Runtime iOS 2.5.0](https://github.com/regulusleow/astrolabe-runtime-ios/tree/2.5.0)
+to restore the Runtime connection when the app returns from the background.
+
+Set `ASTROLABE_IOS_LLDB_DEBUG_APP` to the absolute path of the local `.app`
+that matches the installed Debug build. For MCP, set the variable in the
+Astrolabe server's environment and restart the client. Use `list-apps` to check
+the advertised actions. Set `app_id`, `snapshot_id`, and `oid` from app discovery
+and the target control in a fresh snapshot.
+
+```bash
+astrolabe activate-control "$app_id" --snapshot-id "$snapshot_id" --oid "$oid" --json
+astrolabe input-text "$app_id" --snapshot-id "$snapshot_id" --oid "$oid" --json < test-input.txt
+```
+
+The MCP equivalents are `activate_control` and `input_text`. Text input reads
+UTF-8 from standard input in the CLI and uses an already focused `UITextField`
+or `UITextView`. Enter passwords and verification codes manually. Check a fresh
+page snapshot after either action. After unlocking the phone or returning to the
+app, discover the target again and take a fresh snapshot before acting. If
+dispatch is uncertain, inspect the page before retrying.
 
 ### SwiftUI
 

@@ -115,22 +115,22 @@ package struct RuntimeCompatibilityRecord: Encodable {
 
 package struct InspectableAppRecord: Encodable {
     /// Session-scoped app connection handle that must not be persisted.
-    let appId: String
+    package let appId: String
 
     /// Runtime platform of the app.
-    let platform: RuntimeUIPlatform
+    package let platform: RuntimeUIPlatform
 
     /// Identifier of the Runtime UI Provider that discovered and inspects the app.
     let providerIdentifier: String
 
     /// Runtime UI capabilities provided for the app by the current Provider.
-    let capabilities: [RuntimeUICapability]
+    package let capabilities: [RuntimeUICapability]
 
     /// App display name.
     let displayName: String
 
     /// Platform application identifier: bundle identifier on iOS or application ID on Android.
-    let applicationIdentifier: String
+    package let applicationIdentifier: String
 
     /// Device display name.
     let deviceName: String
@@ -139,16 +139,16 @@ package struct InspectableAppRecord: Encodable {
     let providerVersion: String
 
     /// Connection type used by the Provider, such as simulator, usb, emulator, or adb.
-    let connectionKind: String
+    package let connectionKind: String
 
     /// Device identifier used by the Provider.
-    let deviceId: String
+    package let deviceId: String
 
     /// Port used by the Host to connect to the in-app Runtime UI Provider.
     let endpointPort: Int
 
     /// Short-lived process identifier used to detect app restarts or process replacement.
-    let processIdentifier: String
+    package let processIdentifier: String
 
     /// Runtime compatibility diagnostic returned when the Provider completes the handshake.
     let compatibility: RuntimeCompatibilityRecord?

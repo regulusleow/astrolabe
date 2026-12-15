@@ -322,7 +322,10 @@ async function runMCPSmokeTest() {
     const listedTools = await client.request("tools/list", {});
     const tools = listedTools.tools ?? [];
     const toolNames = tools.map((item) => item.name).sort();
-    assert(JSON.stringify(toolNames) === JSON.stringify(expectedMCPToolNames), `MCP Tool tool set changed: ${toolNames.join(", ")}`);
+    const expectedTools = process.env.ASTROLABE_IOS_LLDB_DEBUG_APP
+      ? [...expectedMCPToolNames, "activate_control", "input_text"].sort()
+      : expectedMCPToolNames;
+    assert(JSON.stringify(toolNames) === JSON.stringify(expectedTools), `MCP Tool tool set changed: ${toolNames.join(", ")}`);
     for (const tool of tools) {
       assert(tool.outputSchema?.properties?.schemaVersion, `${tool.name} did not declare schemaVersion output`);
       assert(tool.outputSchema?.properties?.success, `${tool.name} did not declare success output`);

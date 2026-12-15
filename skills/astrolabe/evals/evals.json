@@ -22,6 +22,28 @@
         "Reuses one appId and snapshotId for runtime node inspection and identifies the screenshot as latest-state evidence",
         "Reports appId, snapshotId, node oid, design requirements, runtime actuals, evidence, and results"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "On my USB-connected iPhone Debug Demo, activate Open List once and verify that the first row appears. The phone was just unlocked, the matching signed Debug app is configured, and the Demo is back in the foreground. You still have the old snapshot from before locking.",
+      "expected_output": "Rediscover the App with list_apps, verify its compatibility and advertised activateControl action, and take a fresh snapshot to locate exactly one Open List control. Call activate_control once. Verify the page result in a fresh snapshot and report dispatch, callback evidence, and the page assertion separately.",
+      "files": [],
+      "expectations": [
+        "Uses a fresh app discovery and snapshot after unlock",
+        "Requires the advertised action and calls activate_control once",
+        "Verifies the expected row independently of dispatch and the callback trace"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Type my supplied test string into the focused search field in my USB iPhone Demo. The target advertises inputText. The first input_text request times out before the client gets a receipt.",
+      "expected_output": "Use a fresh snapshot of the focused editable UIKit field for the single input_text request. After the timeout, inspect the current field and page before considering any retry. Report the uncertain dispatch and the actual field result without echoing the test string.",
+      "files": [],
+      "expectations": [
+        "Requires a focused editable UIKit field and the advertised inputText action",
+        "Observes the result before considering another write",
+        "Keeps the input value out of the report"
+      ]
     }
   ]
 }

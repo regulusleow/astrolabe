@@ -57,6 +57,14 @@ package final class InteractionRegistry {
         return try capableProviders[0].perform(request)
     }
 
+    func availableActions(for app: InspectableAppRecord) -> [String] {
+        let actions = providers
+            .filter { $0.descriptor.platform == app.platform }
+            .compactMap { $0 as? any InteractionCapabilityAdvertising }
+            .flatMap { $0.availableActions(for: app) }
+        return Set(actions).map(\.rawValue).sorted()
+    }
+
     private static func firstDuplicate<Value: Hashable>(in values: [Value]) -> Value? {
         var seen = Set<Value>()
         return values.first { !seen.insert($0).inserted }

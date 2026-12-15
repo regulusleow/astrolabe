@@ -9,6 +9,23 @@ test("baseline workflows use the extended MCP timeout", () => {
   assert.equal(inspectorTimeoutMs(["list-apps"]), 30000);
 });
 
+test("control activation allows time for CoreDevice and LLDB cleanup", () => {
+  assert.equal(inspectorTimeoutMs(["activate-control"]), 160000);
+  assert.equal(inspectorTimeoutMs(["input-text"]), 160000);
+});
+
+test("runInspector passes UTF-8 input through stdin", async () => {
+  const input = "Line 1\n\u8868\u60c5🙂";
+  const child = `
+    const text = require("node:fs").readFileSync(0, "utf8");
+    process.stdout.write(JSON.stringify({ schemaVersion: 4, command: "input-text",
+      success: true, data: { bytes: Buffer.byteLength(text), hasNewline: text.includes("\\n") } }));
+  `;
+  const result = await runInspector(process.execPath, ["-e", child], { input });
+  assert.equal(result.exitedSuccessfully, true);
+  assert.deepEqual(result.envelope.data, { bytes: Buffer.byteLength(input), hasNewline: true });
+});
+
 test("runInspector kills a hung CLI process after timeout", async () => {
   const result = await Promise.race([
     runInspector(process.execPath, ["-e", "setTimeout(() => {}, 500)"], { timeoutMs: 50 }),

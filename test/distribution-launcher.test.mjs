@@ -71,6 +71,27 @@ test("launcher forwards MCP arguments and child exit status", async () => {
   }]);
 });
 
+test("launcher forwards installed interaction commands and standard input", async () => {
+  const selectors = ["app-id", "--snapshot-id", "snapshot-id", "--oid", "10", "--json"];
+  const commands = ["activate-control", "input-text"].map(command => [command, ...selectors]);
+  const calls = [];
+  const dependencies = launcherDependencies({
+    spawn(command, args, options) {
+      calls.push({ command, args, options });
+      return { status: 7 };
+    }
+  });
+
+  for (const args of commands) {
+    assert.equal(await runLauncher(args, dependencies), 7);
+  }
+  assert.deepEqual(calls, commands.map(args => ({
+    command: "/pkg/libexec/astrolabe-native",
+    args,
+    options: { stdio: "inherit" }
+  })));
+});
+
 test("launcher routes client lifecycle and Doctor without spawning", async () => {
   const calls = [];
   const dependencies = launcherDependencies({

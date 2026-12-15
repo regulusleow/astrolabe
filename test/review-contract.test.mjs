@@ -120,7 +120,8 @@ test("Astrolabe skill metadata and evals match the simplified contract", async (
   assert.match(metadata, /running mobile app UI/i);
   assert.match(metadata, /\$astrolabe/);
   assert.equal(evalCatalog.skill_name, "astrolabe");
-  assert.deepEqual(evalCatalog.evals.map((entry) => entry.id), [1, 2]);
+  assert.match(metadata, /USB UIKit actions/);
+  assert.deepEqual(evalCatalog.evals.map((entry) => entry.id), [1, 2, 3, 4]);
   for (const entry of evalCatalog.evals) {
     assert.equal(typeof entry.prompt, "string");
     assert.equal(typeof entry.expected_output, "string");
@@ -344,7 +345,7 @@ test("maintained Swift files use the standard file header", async () => {
     const fileName = relativePath.split("/").at(-1);
     assert.match(
       source,
-      new RegExp(`^//\\n//  ${escapeRegExp(fileName)}\\n//  astrolabe\\n//\\n//  Created by 轩辕十四 on \\d{4}/\\d{1,2}/\\d{1,2}\\.\\n//\\n`),
+      new RegExp(`^//\\n//  ${escapeRegExp(fileName)}\\n//  astrolabe\\n//\\n//  Created by \u8f69\u8f95\u5341\u56db on \\d{4}/\\d{1,2}/\\d{1,2}\\.\\n//\\n`),
       `${relativePath} is missing the standard file header`
     );
   }

@@ -45,3 +45,7 @@ package protocol PlatformInteractionPerforming {
     func canHandle(target: InteractionTarget) -> Bool
     func perform(_ request: InteractionRequest) throws -> InteractionResult
 }
+
+package protocol InteractionCapabilityAdvertising {
+    func availableActions(for app: InspectableAppRecord) -> Set<InteractionActionKind>
+}

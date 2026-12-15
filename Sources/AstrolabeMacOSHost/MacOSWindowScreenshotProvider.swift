@@ -61,7 +61,7 @@ struct MacOSWindowScreenshotProvider: PlatformScreenshotProviding {
             throw CLIError.commandFailed("The Runtime did not identify the application that owns this window")
         }
 
-        // 屏幕查询先建立 WindowServer 连接，随后后台任务才能向 ScreenCaptureKit 请求截图。
+        // Query the display first to establish the WindowServer connection needed for background ScreenCaptureKit requests.
         guard CGMainDisplayID() != kCGNullDirectDisplay else {
             throw CLIError.commandFailed("No display is available for macOS window capture")
         }
@@ -146,11 +146,11 @@ struct MacOSWindowScreenshotProvider: PlatformScreenshotProviding {
     }
 
     private struct CapturedWindow: Sendable {
-        /// 内容区及窗口装饰的 PNG 图像，排除外部阴影。
+        /// PNG of the content area and window chrome, excluding the exterior shadow.
         let png: Data
-        /// 截图范围在屏幕坐标系中的逻辑矩形。
+        /// Capture bounds in logical screen coordinates.
         let frame: CGRect
-        /// 当前窗口截图使用的像素与逻辑点之比。
+        /// Ratio of pixels to logical points for this window capture.
         let scale: Double
     }
 }

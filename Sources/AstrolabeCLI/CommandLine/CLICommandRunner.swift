@@ -55,6 +55,10 @@ package struct CLICommandRunner {
             visualDiffIssueInterpreter: HostPlatformVisualDiffIssueInterpreter(
                 registry: registry
             ),
+            interactionRegistry: try InteractionRegistry(
+                platformResolver: registry,
+                providers: platformModules.compactMap(\.interactionProvider)
+            ),
             closeHandler: registry.close
         )
     }
@@ -114,6 +118,7 @@ package struct CLICommandRunner {
             PlatformNeutralNodeDetailSemanticIssueInterpreter(),
         visualDiffIssueInterpreter: any VisualDiffIssueInterpreting =
             PlatformNeutralVisualDiffIssueInterpreter(),
+        interactionRegistry: InteractionRegistry? = nil,
         closeHandler: @escaping () -> Void = {}
     ) {
         let resolvedService = SemanticRoleAnnotatingRuntimeUIInspector(
@@ -163,7 +168,13 @@ package struct CLICommandRunner {
         let handlers: [any CLICommandHandling] = [
             AppCommandGroup(
                 service: resolvedService,
-                hierarchyResolver: hierarchyResolver
+                hierarchyResolver: hierarchyResolver,
+                interactionRegistry: interactionRegistry
+            ),
+            SnapshotInteractionCommandGroup(
+                service: resolvedService,
+                hierarchyResolver: hierarchyResolver,
+                interactionRegistry: interactionRegistry
             ),
             UIGraphCommandGroup(
                 hierarchyResolver: hierarchyResolver
@@ -260,7 +271,7 @@ package struct CLICommandRunner {
             try output.print()
             return 0
         } catch {
-            NSLog("命令执行失败")
+            NSLog("Command failed")
             try? JSONOutput.printJSON(CommandResult<EmptyPayload>(
                 success: false,
                 error: String(describing: error),

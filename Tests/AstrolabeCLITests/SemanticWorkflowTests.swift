@@ -60,7 +60,7 @@ final class SemanticWorkflowTests: XCTestCase {
             "semanticContext": ["availability": "partial", "textCandidates": []],
             "attributeGroups": [["identifier": "ios.accessibility", "sections": [[
                 "identifier": "properties", "attributes": [
-                    ["identifier": "label", "semanticPath": "ios.accessibility.label", "attrTypeName": "string", "value": "运行时状态切换"],
+                    ["identifier": "label", "semanticPath": "ios.accessibility.label", "attrTypeName": "string", "value": "\u{8FD0}\u{884C}\u{65F6}\u{72B6}\u{6001}\u{5207}\u{6362}"],
                     ["identifier": "value", "semanticPath": "ios.accessibility.value", "attrTypeName": "string", "value": "1"],
                     ["identifier": "traits", "semanticPath": "ios.accessibility.traits", "attrTypeName": "stringList", "value": ["notEnabled"]]
                 ]

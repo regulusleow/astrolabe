@@ -24,14 +24,17 @@ export type InspectorResult = {
 export type InspectorRunOptions = {
   /** Subprocess timeout in milliseconds. */
   timeoutMs?: number;
+  /** UTF-8 input delivered through stdin instead of process arguments. */
+  input?: string;
 };
 
 export async function runInspector(inspectorBin: string, args: string[], options: InspectorRunOptions = {}): Promise<InspectorResult> {
   return await new Promise((resolvePromise) => {
     const timeoutMs = options.timeoutMs ?? inspectorTimeoutMs(args);
+    const interacting = args[0] === "activate-control" || args[0] === "input-text";
     let didResolve = false;
     const child = spawn(inspectorBin, args, {
-      stdio: ["ignore", "pipe", "pipe"]
+      stdio: ["pipe", "pipe", "pipe"]
     });
 
     let stdout = "";
@@ -39,6 +42,9 @@ export async function runInspector(inspectorBin: string, args: string[], options
 
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
+    // A CLI rejection can close the pipe early. The CLI envelope carries the error.
+    child.stdin.on("error", () => {});
+    child.stdin.end(options.input, "utf8");
 
     child.stdout.on("data", (chunk: string) => {
       stdout += chunk;
@@ -58,14 +64,20 @@ export async function runInspector(inspectorBin: string, args: string[], options
     };
 
     const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
+      if (interacting) {
+        child.kill("SIGINT");
+      } else {
+        child.kill("SIGTERM");
+      }
       resolveOnce({
         exitedSuccessfully: false,
         stdout,
         stderr,
         errorCode: "mcp_adapter_cli_timeout",
         error: `Failure: Astrolabe Host timed out after ${timeoutMs}ms`,
-        recoverySuggestion: "Ensure the target app and Runtime are still running, then retry the current tool"
+        recoverySuggestion: interacting
+          ? "The interaction may have run. Inspect the target app before deciding whether to retry"
+          : "Ensure the target app and Runtime are still running, then retry the current tool"
       });
     }, timeoutMs);
 
@@ -100,6 +112,10 @@ export async function runInspector(inspectorBin: string, args: string[], options
 
 export function inspectorTimeoutMs(args: string[]): number {
   switch (args[0]) {
+    case "activate-control":
+    case "input-text":
+      // Allow the Host to finish CoreDevice checks and the debugger's bounded cleanup.
+      return 160000;
     case "record-baseline":
     case "compare-baseline":
     case "inspect-diff":

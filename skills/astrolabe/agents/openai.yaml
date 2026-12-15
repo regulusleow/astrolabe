@@ -1,4 +1,4 @@
 interface:
   display_name: "Astrolabe UI Inspection"
-  short_description: "Inspect running mobile app UIs and review design consistency"
-  default_prompt: "Use $astrolabe to inspect a currently running app, wait for the developer to prepare the target state, collect node properties and screenshots read-only, and report differences from the supplied design references."
+  short_description: "Inspect running mobile app UIs and test USB UIKit actions"
+  default_prompt: "Use $astrolabe to inspect a running app and collect runtime evidence. Keep design reviews read-only. Run eligible USB UIKit interactions only when I explicitly request them, and verify the resulting UI."

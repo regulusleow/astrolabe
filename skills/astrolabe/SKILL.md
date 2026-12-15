@@ -1,6 +1,6 @@
 ---
 name: astrolabe
-description: Use when inspecting a running app UI or reviewing whether an implementation matches supplied design references.
+description: Use when inspecting a running app UI, reviewing implementation against supplied designs, or testing explicitly requested UIKit interactions on an eligible USB Debug app.
 ---
 
 # Astrolabe
@@ -19,7 +19,7 @@ A successful build, passed unit tests, completed installation, or an app that wa
 
 If `list_apps` cannot find the target app, stop and ask the developer to launch it and keep it in the foreground. If compatibility does not allow inspection, report `compatibility.status` and `recoverySuggestion`, then stop. If the target state is not shown, state which UI, component, or state the developer must prepare, then wait for the developer.
 
-Keep acceptance read-only: do not click, scroll, type, trigger UI elements, events, routes or deep links, or change business state.
+Keep design acceptance read-only: do not click, scroll, type, trigger UI elements, events, routes or deep links, or change business state.
 
 After the developer prepares the target state, restart from `list_apps`.
 
@@ -40,7 +40,19 @@ After the app is restarted, killed, or reinstalled, run `list_apps` and `inspect
 
 If multiple nodes match, narrow the selector instead of guessing. When evidence is missing, report “unable to verify” instead of inferring runtime behavior from source code.
 
-## 3. Design consistency review
+## 3. Authorized Debug interaction
+
+Run interactions only on explicit user request. Keep the paired iPhone unlocked over USB with Developer Mode enabled and the signed Debug app in the foreground. Start the MCP server with `ASTROLABE_IOS_LLDB_DEBUG_APP` pointing to the matching local Debug `.app`. Check the target's entry in `interactionActionsByAppId` from `list_apps` and require the advertised action before proceeding. After unlock or foreground return, discover the target again and capture a fresh snapshot.
+
+1. Confirm the entry page using `inspect_screen`. Use `find_nodes` with that snapshot to identify exactly one visible native control, preferably by its accessibility identifier.
+2. For `activateControl`, call `activate_control` once with `appId`, `snapshotId`, and `oid`. Allow at least 180 seconds for the client request so the Host can complete debugger cleanup. Record the dispatch status, callback trace, and detach status.
+3. For `inputText`, call `input_text` once with `appId`, `snapshotId`, `oid`, and `text` for an already focused, editable `UITextField` or `UITextView`. Ask the user to enter passwords and verification codes directly. Keep the input value out of notes and reports.
+4. After detach, take fresh snapshots until the expected page or field state is visible or a finite deadline expires. If dispatch is uncertain or the tool times out, inspect the current state before considering a retry. Repeat observation during the assertion window.
+5. Report dispatch, observed callbacks when available, and the page or field assertion independently. If the assertion times out, preserve the last snapshot and the missing conditions.
+
+When the target or capability is unavailable, report the blocker and wait for the developer to restore the target state.
+
+## 4. Design consistency review
 
 Confirm the design references, target UI state, and runtime environment before inspecting the current screen. Design references may include design tool files, images, annotations, visual specifications, design systems, or an accepted reference UI. If the runtime state does not match the acceptance target, follow the prerequisites and wait for the developer.
 

@@ -2,7 +2,7 @@
 //  CGRect+Fields.swift
 //  astrolabe
 //
-//  Created by 轩辕十四 on 2026/12/14.
+//  Created by regulusleow on 2026/12/14.
 //
 
 import Foundation

@@ -2,7 +2,7 @@
 //  CLICommandRunner.swift
 //  astrolabe
 //
-//  Created by 轩辕十四 on 2026/7/3.
+//  Created by regulusleow on 2026/7/3.
 //
 
 import Foundation
@@ -260,7 +260,7 @@ package struct CLICommandRunner {
             try output.print()
             return 0
         } catch {
-            NSLog("命令执行失败")
+            NSLog("Command failed")
             try? JSONOutput.printJSON(CommandResult<EmptyPayload>(
                 success: false,
                 error: String(describing: error),

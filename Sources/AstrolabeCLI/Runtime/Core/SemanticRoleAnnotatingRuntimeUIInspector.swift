@@ -2,7 +2,7 @@
 //  SemanticRoleAnnotatingRuntimeUIInspector.swift
 //  astrolabe
 //
-//  Created by 轩辕十四 on 2026/7/15.
+//  Created by regulusleow on 2026/7/15.
 //
 
 import AstrolabeProtocol

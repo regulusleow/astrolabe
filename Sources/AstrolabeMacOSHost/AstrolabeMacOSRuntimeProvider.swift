@@ -2,7 +2,7 @@
 //  AstrolabeMacOSRuntimeProvider.swift
 //  astrolabe
 //
-//  Created by 轩辕十四 on 2026/11/20.
+//  Created by regulusleow on 2026/11/20.
 //
 
 import AstrolabeCLI
@@ -90,7 +90,7 @@ final class AstrolabeMacOSRuntimeProvider:
                 )
             } catch {
                 let failure = error as? AstrolabeRuntimeClientError
-                    ?? .invalidResponse("无法解析本机 Runtime 发现响应：\(error.localizedDescription)")
+                    ?? .invalidResponse("Could not parse the local Runtime discovery response: \(error.localizedDescription)")
                 switch failure {
                 case .connectionFailed, .connectionClosed:
                     return nil

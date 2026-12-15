@@ -2,7 +2,7 @@
 //  AstrolabeIOSRuntimeProviderTests.swift
 //  astrolabe
 //
-//  Created by 轩辕十四 on 2026/7/11.
+//  Created by regulusleow on 2026/7/11.
 //
 
 @testable import AstrolabeCLI

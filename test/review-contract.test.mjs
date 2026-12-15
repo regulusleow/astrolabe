@@ -344,7 +344,7 @@ test("maintained Swift files use the standard file header", async () => {
     const fileName = relativePath.split("/").at(-1);
     assert.match(
       source,
-      new RegExp(`^//\\n//  ${escapeRegExp(fileName)}\\n//  astrolabe\\n//\\n//  Created by 轩辕十四 on \\d{4}/\\d{1,2}/\\d{1,2}\\.\\n//\\n`),
+      new RegExp(`^//\\n//  ${escapeRegExp(fileName)}\\n//  astrolabe\\n//\\n//  Created by regulusleow on \\d{4}/\\d{1,2}/\\d{1,2}\\.\\n//\\n`),
       `${relativePath} is missing the standard file header`
     );
   }

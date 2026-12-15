@@ -47,12 +47,14 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         defer { try? FileManager.default.removeItem(at: directory) }
         let program = directory.appendingPathComponent("astrolabe_lldb_control.py")
         let expression = directory.appendingPathComponent("control.txt")
+        let callbacks = directory.appendingPathComponent("callbacks.txt")
         let payload = directory.appendingPathComponent("request.json")
         let receipt = directory.appendingPathComponent("response.json")
         let cancel = directory.appendingPathComponent("cancel")
         let started = directory.appendingPathComponent("dispatch-started")
         try IOSLLDBControlScript.session.write(to: program, atomically: true, encoding: .utf8)
         try IOSLLDBControlScript.expression.write(to: expression, atomically: true, encoding: .utf8)
+        try IOSLLDBControlScript.callbackDiscovery.write(to: callbacks, atomically: true, encoding: .utf8)
         try JSONEncoder().encode(IOSLLDBControlRequest(
             device: device, pid: pid, bundle: debugApp.identifier,
             className: control.className, identifier: control.identifier, label: control.label,
@@ -68,7 +70,11 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         )
         if let data = try? Data(contentsOf: receipt),
            let response = try? JSONDecoder().decode(IOSLLDBControlResponse.self, from: data) {
-            let evidence = InteractionEvidence(detached: response.detached, diagnostic: response.message)
+            let evidence = InteractionEvidence(
+                detached: response.detached,
+                diagnostic: response.message,
+                callbackTrace: response.callbackTrace
+            )
             switch response.disposition {
             case "sent":
                 return InteractionResult(request: request, status: .sent, evidence: evidence)
@@ -79,8 +85,13 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
             }
         }
         if FileManager.default.fileExists(atPath: started.path) {
+            let diagnostic = "LLDB exited without reporting the execution result. Inspect the app before retrying."
             return InteractionResult(request: request, status: .uncertain, evidence: InteractionEvidence(
-                detached: false, diagnostic: "LLDB exited without reporting the execution result. Inspect the app before retrying."
+                detached: false,
+                diagnostic: diagnostic,
+                callbackTrace: InteractionCallbackTrace(
+                    status: .incomplete, diagnostic: "LLDB exited before returning callback evidence"
+                )
             ))
         }
         throw ControlActivationFailure("lldb_unavailable", "LLDB exited before dispatching the event (status \(process.status))")
@@ -120,4 +131,6 @@ private struct IOSLLDBControlResponse: Decodable {
     let message: String?
     /// Whether the session explicitly detached.
     let detached: Bool
+    /// Registered action methods observed during this dispatch.
+    let callbackTrace: InteractionCallbackTrace?
 }

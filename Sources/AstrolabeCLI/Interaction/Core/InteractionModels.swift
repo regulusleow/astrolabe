@@ -224,15 +224,50 @@ package enum InteractionExecutionStatus: String, Equatable {
     case uncertain
 }
 
+package struct InteractionCallbackTrace: Decodable, Equatable {
+    package enum Status: String, Decodable {
+        case observed
+        case notObserved
+        case unavailable
+        case incomplete
+    }
+
+    package struct Callback: Decodable, Equatable {
+        /// Native symbol for a registered control action.
+        package let symbol: String
+        /// Number of method entries observed during the dispatch.
+        package let hitCount: Int
+    }
+
+    /// Outcome of the callback observation, independent of dispatch and page state.
+    package let status: Status
+    /// Main thread scoped by the temporary breakpoints, when armed.
+    package let threadId: UInt64?
+    /// Registered callback symbols with resolved breakpoint locations.
+    package let callbacks: [Callback]
+    /// Reason for unavailable or incomplete evidence.
+    package let diagnostic: String?
+
+    package init(status: Status, threadId: UInt64? = nil, callbacks: [Callback] = [], diagnostic: String? = nil) {
+        self.status = status
+        self.threadId = threadId
+        self.callbacks = callbacks
+        self.diagnostic = diagnostic
+    }
+}
+
 package struct InteractionEvidence: Equatable {
     /// Whether LLDB explicitly completed the detach.
     package let detached: Bool
     /// Diagnostic describing any incomplete observation or debugger cleanup.
     package let diagnostic: String?
+    /// Optional observation of registered callbacks during the dispatch.
+    package let callbackTrace: InteractionCallbackTrace?
 
-    package init(detached: Bool, diagnostic: String? = nil) {
+    package init(detached: Bool, diagnostic: String? = nil, callbackTrace: InteractionCallbackTrace? = nil) {
         self.detached = detached
         self.diagnostic = diagnostic
+        self.callbackTrace = callbackTrace
     }
 }
 

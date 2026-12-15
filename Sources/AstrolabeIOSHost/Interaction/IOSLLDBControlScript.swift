@@ -74,6 +74,82 @@ enum IOSLLDBControlScript {
         return '@"' + "".join("\%03o" % byte for byte in value.encode("utf-8")) + '"'
 
 
+    class CallbackObserver:
+        def __init__(self, frame):
+            self.thread = frame.GetThread()
+            self.target = self.thread.GetProcess().GetTarget()
+            self.breakpoints = []
+            self.unresolved = 0
+            self.diagnostic = None
+
+        def arm(self, frame, options, directory):
+            try:
+                plan = self.read_plan(frame, options, directory)
+                self.unresolved = plan["unresolved"]
+                for symbol in plan["symbols"]:
+                    breakpoint = self.target.BreakpointCreateByName(symbol)
+                    if breakpoint.GetNumResolvedLocations() != 1:
+                        self.target.BreakpointDelete(breakpoint.GetID())
+                        self.unresolved += 1
+                        continue
+                    self.breakpoints.append((symbol, breakpoint))
+                    breakpoint.SetThreadID(self.thread.GetThreadID())
+                    breakpoint.SetAutoContinue(True)
+            except Exception as error:
+                self.diagnostic = "Callback observation could not be armed: " + str(error)
+                self.remove()
+            if not self.breakpoints and self.diagnostic is None:
+                self.diagnostic = "No registered Objective-C action resolved to a unique breakpoint"
+
+        def read_plan(self, frame, options, directory):
+            process = self.thread.GetProcess()
+            limit = 8192
+            error = lldb.SBError()
+            address = process.AllocateMemory(limit, lldb.ePermissionsReadable | lldb.ePermissionsWritable, error)
+            if error.Fail() or address in (0, lldb.LLDB_INVALID_ADDRESS):
+                raise RuntimeError("Could not allocate the callback metadata buffer")
+            try:
+                source = (directory / "callbacks.txt").read_text(encoding="utf-8")
+                source = source.replace("ASTROLABE_CALLBACK_BUFFER", hex(address)).replace("ASTROLABE_CALLBACK_LIMIT", str(limit))
+                size = frame.EvaluateExpression(source, options)
+                if size.GetError().Fail() or not size.IsValid():
+                    raise RuntimeError("Could not read the registered target-actions")
+                length = size.GetValueAsUnsigned(0)
+                if not 0 < length <= limit:
+                    raise RuntimeError("Callback metadata was empty or exceeded the byte limit")
+                data = process.ReadMemory(address, length, error)
+                if error.Fail() or len(data) != length:
+                    raise RuntimeError("Could not read the complete callback metadata")
+                return json.loads(data)
+            finally:
+                process.DeallocateMemory(address)
+
+        def finish(self, disposition):
+            entries = [{"symbol": symbol, "hitCount": bp.GetHitCount()} for symbol, bp in self.breakpoints]
+            diagnostic = self.diagnostic
+            if not entries:
+                status = "unavailable"
+            elif disposition != "sent":
+                status = "incomplete"
+                diagnostic = "Event dispatch did not complete, so these hits establish method entry only"
+            else:
+                hit = any(item["hitCount"] > 0 for item in entries)
+                status = "observed" if hit else ("incomplete" if self.unresolved else "notObserved")
+                if self.unresolved:
+                    diagnostic = "Some registered actions could not be traced"
+            return {
+                "status": status,
+                "threadId": self.thread.GetThreadID() if entries else None,
+                "callbacks": entries,
+                "diagnostic": diagnostic,
+            }
+
+        def remove(self):
+            for _, breakpoint in self.breakpoints:
+                self.target.BreakpointDelete(breakpoint.GetID())
+            self.breakpoints.clear()
+
+
     def execute(frame, request, directory, response):
         options = lldb.SBExpressionOptions()
         options.SetLanguage(lldb.eLanguageTypeObjC_plus_plus)
@@ -114,9 +190,22 @@ enum IOSLLDBControlScript {
                 7: ("control_event_unavailable", "The target control has no touch-up-inside action"),
             }
             raise Refusal(*reasons.get(code, ("preflight_failed", "LLDB returned no control lookup result")))
-        check_cancel(directory)
+        observer = CallbackObserver(frame)
+        try:
+            observer.arm(frame, options, directory)
+            check_cancel(directory)
+            dispatch(frame, options, directory, response)
+        finally:
+            try:
+                response["callbackTrace"] = observer.finish(response["disposition"])
+            finally:
+                observer.remove()
+
+
+    def dispatch(frame, options, directory, response):
         (directory / "dispatch-started").touch()
         response["disposition"] = "unknown"
+        # LLDB can count hits here while ignoring breakpoint stops inside the expression.
         value = frame.EvaluateExpression(
             "@import UIKit; [(UIControl *)$astrolabe_target sendActionsForControlEvents:UIControlEventTouchUpInside]; "
             "$astrolabe_control_status = 0; $astrolabe_control_status", options
@@ -171,6 +260,61 @@ enum IOSLLDBControlScript {
 
     def __lldb_init_module(debugger, _context):
         command(debugger, "command script add -f " + __name__ + ".run astrolabe-activate-control")
+    """#
+
+    static let callbackDiscovery = #"""
+    @import UIKit;
+    @import ObjectiveC;
+    ({
+        UIControl *astrolabeControl = (UIControl *)$astrolabe_target;
+        NSMutableSet *astrolabeSymbols = [NSMutableSet set];
+        NSUInteger astrolabeUnresolved = 0;
+        NSSet *astrolabeTargets = [astrolabeControl allTargets];
+        if ([astrolabeTargets count] > 32) {
+            astrolabeUnresolved = [astrolabeTargets count];
+        } else {
+            for (id astrolabeReceiver in astrolabeTargets) {
+                if (astrolabeReceiver == [NSNull null] || class_isMetaClass(object_getClass(astrolabeReceiver))) {
+                    astrolabeUnresolved += 1;
+                    continue;
+                }
+                NSArray *astrolabeActions = [astrolabeControl actionsForTarget:astrolabeReceiver
+                                                              forControlEvent:UIControlEventTouchUpInside];
+                if ([astrolabeActions count] > 32) {
+                    astrolabeUnresolved += [astrolabeActions count];
+                    continue;
+                }
+                for (NSString *astrolabeAction in astrolabeActions) {
+                    SEL astrolabeSelector = NSSelectorFromString(astrolabeAction);
+                    Class astrolabeOwner = object_getClass(astrolabeReceiver);
+                    Method astrolabeMethod = class_getInstanceMethod(astrolabeOwner, astrolabeSelector);
+                    if (astrolabeMethod == NULL || [astrolabeSymbols count] >= 32) {
+                        astrolabeUnresolved += 1;
+                        continue;
+                    }
+                    Class astrolabeParent = class_getSuperclass(astrolabeOwner);
+                    while (astrolabeParent != Nil &&
+                           class_getInstanceMethod(astrolabeParent, astrolabeSelector) == astrolabeMethod) {
+                        astrolabeOwner = astrolabeParent;
+                        astrolabeParent = class_getSuperclass(astrolabeOwner);
+                    }
+                    [astrolabeSymbols addObject:[NSString stringWithFormat:@"-[%@ %@]",
+                        NSStringFromClass(astrolabeOwner), astrolabeAction]];
+                }
+            }
+        }
+        NSData *astrolabeData = [NSJSONSerialization dataWithJSONObject:@{
+            @"symbols": [[astrolabeSymbols allObjects] sortedArrayUsingSelector:@selector(compare:)],
+            @"unresolved": @(astrolabeUnresolved)
+        } options:0 error:NULL];
+        NSUInteger astrolabeSize = [astrolabeData length];
+        if (astrolabeSize > ASTROLABE_CALLBACK_LIMIT) {
+            astrolabeSize = 0;
+        } else if (astrolabeSize > 0) {
+            [astrolabeData getBytes:(void *)ASTROLABE_CALLBACK_BUFFER length:astrolabeSize];
+        }
+        astrolabeSize;
+    })
     """#
 
     static let expression = #"""

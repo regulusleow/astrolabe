@@ -131,6 +131,16 @@ struct ControlActivationCommandGroup: CLICommandHandling {
         if let evidence = result.evidence {
             data["detached"] = evidence.detached
             data["diagnostic"] = evidence.diagnostic
+            if let trace = evidence.callbackTrace {
+                var callbackTrace: [String: Any] = [
+                    "status": trace.status.rawValue,
+                    "hitCount": trace.callbacks.reduce(0) { $0 + $1.hitCount },
+                    "callbacks": trace.callbacks.map { ["symbol": $0.symbol, "hitCount": $0.hitCount] }
+                ]
+                callbackTrace["threadId"] = trace.threadId
+                callbackTrace["diagnostic"] = trace.diagnostic
+                data["callbackTrace"] = callbackTrace
+            }
         }
         do {
             let observation = try hierarchyResolver.resolve(appId: source.appId, snapshotIdentifier: nil).snapshot

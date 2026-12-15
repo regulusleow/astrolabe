@@ -11,38 +11,40 @@ import Foundation
 
 struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCapabilityAdvertising {
     let descriptor: InteractionProviderDescriptor
-    private let debugApp: IOSLLDBDebugApp
+    private let debugApps: [InteractionDeviceKind: IOSLLDBDebugApp]
     private let devices = IOSLLDBDeviceBinding()
+    private let simulators = IOSLLDBSimulatorBinding()
 
-    init(debugApp: IOSLLDBDebugApp) throws {
-        self.debugApp = debugApp
+    init(debugApps: [InteractionDeviceKind: IOSLLDBDebugApp]) throws {
+        self.debugApps = debugApps
         descriptor = try InteractionProviderDescriptor(
             identifier: "astrolabe-ios-lldb", platform: .ios,
-            supportedDeviceKinds: [.physical], supportedActionKinds: [.activateControl, .inputText]
+            supportedDeviceKinds: Set(debugApps.keys), supportedActionKinds: [.activateControl, .inputText]
         )
     }
 
     func availableActions(for app: InspectableAppRecord) -> Set<InteractionActionKind> {
-        guard app.platform == .ios, app.connectionKind == "usb",
-              app.applicationIdentifier == debugApp.identifier, app.capabilities.contains(.hierarchy),
+        guard app.platform == .ios, let kind = InteractionDeviceKind(iosConnectionKind: app.connectionKind),
+              app.applicationIdentifier == debugApps[kind]?.identifier, app.capabilities.contains(.hierarchy),
               let pid = Int32(app.processIdentifier), pid > 0 else { return [] }
-        return [.activateControl, .inputText]
+        return descriptor.supportedActionKinds
     }
 
     func canHandle(target: InteractionTarget) -> Bool {
         guard let app = IOSRuntimeAppIdentifier(rawValue: target.appId),
-              app.connectionKind == "usb", app.deviceIdentifier == target.deviceIdentifier,
+              InteractionDeviceKind(iosConnectionKind: app.connectionKind) == target.deviceKind,
+              app.deviceIdentifier == target.deviceIdentifier, let debugApp = debugApps[target.deviceKind],
               case .control(let control) = target.locator else { return false }
         return control.applicationIdentifier == debugApp.identifier
     }
 
     func perform(_ request: InteractionRequest) throws -> InteractionResult {
         guard descriptor.supportedActionKinds.contains(request.action.kind), canHandle(target: request.target),
-              case .control(let control) = request.target.locator,
+              let debugApp = debugApps[request.target.deviceKind], case .control(let control) = request.target.locator,
               let pid = Int32(request.target.processIdentifier), pid > 0 else {
-            throw ControlActivationFailure("invalid_target", "The target must be an LLDB-enabled control on a USB iOS device")
+            throw ControlActivationFailure("invalid_target", "The target must be an LLDB-enabled iOS control on a USB device or simulator")
         }
-        let device = try devices.resolveDevice(for: request.target, bundleIdentifier: debugApp.identifier)
+        let attachment = try resolveAttachment(for: request.target, pid: pid, debugApp: debugApp)
         let directory = try IOSLLDBProcess.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let program = directory.appendingPathComponent("astrolabe_lldb_control.py")
@@ -64,7 +66,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
             try IOSLLDBControlScript.callbackDiscovery.write(to: callbacks, atomically: true, encoding: .utf8)
         }
         try JSONEncoder().encode(IOSLLDBControlRequest(
-            device: device.identifier, pid: pid, bundle: debugApp.identifier,
+            device: attachment.device, pid: pid, bundle: debugApp.identifier,
             className: control.className, identifier: control.identifier, label: control.label,
             frame: [control.screenFrame.minX, control.screenFrame.minY, control.screenFrame.width, control.screenFrame.height],
             portrait: request.target.orientation == .portrait
@@ -75,7 +77,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
                         "-o", "command script import \(quoted(program.path))",
                         "-o", "astrolabe-activate-control \(quoted(payload.path))"],
             timeout: 65, cancelURL: cancel,
-            dispatchGate: IOSLLDBDispatchGate(directory: directory, isConnected: { devices.isConnected(device) })
+            dispatchGate: IOSLLDBDispatchGate(directory: directory, verifyTarget: attachment.verifyTarget)
         )
         if let data = try? Data(contentsOf: receipt),
            let response = try? JSONDecoder().decode(IOSLLDBControlResponse.self, from: data) {
@@ -107,16 +109,36 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         throw ControlActivationFailure("lldb_unavailable", "LLDB exited before dispatching the event (status \(process.status))")
     }
 
+    private func resolveAttachment(
+        for target: InteractionTarget, pid: Int32, debugApp: IOSLLDBDebugApp
+    ) throws -> IOSLLDBAttachment {
+        switch target.deviceKind {
+        case .physical:
+            let device = try devices.resolveDevice(for: target, bundleIdentifier: debugApp.identifier)
+            return IOSLLDBAttachment(device: device.identifier, verifyTarget: { devices.isConnected(device) })
+        case .virtual:
+            let executable = try simulators.resolveExecutable(pid: pid, debugApp: debugApp)
+            return IOSLLDBAttachment(device: nil, verifyTarget: { simulators.runningExecutable(pid: pid) == executable })
+        }
+    }
+
     private func quoted(_ token: String) -> String {
         "\"" + token.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
 }
 
+private struct IOSLLDBAttachment {
+    /// CoreDevice identifier when LLDB attaches to a remote process.
+    let device: String?
+    /// Revalidates the original attachment target immediately before dispatch.
+    let verifyTarget: () -> Bool
+}
+
 private struct IOSLLDBControlRequest: Encodable {
-    /// CoreDevice identifier of the wired debug device.
-    let device: String
-    /// Runtime PID checked against the application on that device.
+    /// CoreDevice identifier for a USB app, or nil for a local simulator app.
+    let device: String?
+    /// Runtime PID checked against the selected application.
     let pid: Int32
     /// Bundle identifier of the debug build.
     let bundle: String

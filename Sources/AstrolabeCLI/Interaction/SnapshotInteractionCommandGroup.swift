@@ -7,6 +7,23 @@
 
 import Foundation
 
+package extension InteractionDeviceKind {
+    init?(iosConnectionKind: String) {
+        switch iosConnectionKind {
+        case "usb": self = .physical
+        case "simulator": self = .virtual
+        default: return nil
+        }
+    }
+
+    var iosLLDBDebugAppEnvironmentKey: String {
+        switch self {
+        case .physical: return "ASTROLABE_IOS_LLDB_DEBUG_APP"
+        case .virtual: return "ASTROLABE_IOS_LLDB_SIMULATOR_DEBUG_APP"
+        }
+    }
+}
+
 package struct ControlActivationFailure: CLIErrorMetadataProviding, CustomStringConvertible {
     /// Host failure reason without the command prefix.
     package let code: String
@@ -57,13 +74,13 @@ struct SnapshotInteractionCommandGroup: CLICommandHandling {
         }
         let expected = try control(in: snapshot, oid: selectors.oid)
         let apps = try service.fetchApps().filter { $0.appId == appId }
-        guard apps.count == 1, let app = apps.first,
-              app.platform == .ios, app.connectionKind == "usb" else {
-            throw ControlActivationFailure("target_unavailable", "The USB iOS Runtime for this snapshot is unavailable")
+        guard apps.count == 1, let app = apps.first, app.platform == .ios,
+              let deviceKind = InteractionDeviceKind(iosConnectionKind: app.connectionKind) else {
+            throw ControlActivationFailure("target_unavailable", "The iOS Runtime for this snapshot is unavailable")
         }
         guard interactionRegistry.availableActions(for: app).contains(kind.rawValue) else {
             let actionName = kind == .inputText ? "text input" : "control activation"
-            throw ControlActivationFailure("disabled", "Set ASTROLABE_IOS_LLDB_DEBUG_APP to enable \(actionName) for this debug app")
+            throw ControlActivationFailure("disabled", "Set \(deviceKind.iosLLDBDebugAppEnvironmentKey) to enable \(actionName) for this debug app")
         }
         let action: InteractionAction
         if kind == .inputText {
@@ -86,7 +103,7 @@ struct SnapshotInteractionCommandGroup: CLICommandHandling {
             throw ControlActivationFailure("target_changed", "The target control, app process, or interface orientation changed")
         }
         let request = try InteractionRequest(action: action, target: InteractionTarget(
-            appId: appId, deviceIdentifier: app.deviceId, deviceKind: .physical,
+            appId: appId, deviceIdentifier: app.deviceId, deviceKind: deviceKind,
             processIdentifier: app.processIdentifier, observedAtUnixTime: live.createdAt.timeIntervalSince1970,
             orientation: orientation, viewport: InteractionViewport(width: viewport.width, height: viewport.height),
             locator: .control(expected)

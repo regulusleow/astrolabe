@@ -10,14 +10,14 @@ import Foundation
 struct IOSLLDBDispatchGate {
     /// Private directory shared with the LLDB process.
     let directory: URL
-    /// Checks that the original USBMux handle and serial are still connected.
-    let isConnected: () -> Bool
+    /// Checks that the bound device or simulator process is still available.
+    let verifyTarget: () -> Bool
 
     func resolveIfRequested() {
         let request = directory.appendingPathComponent("dispatch-check")
         guard FileManager.default.fileExists(atPath: request.path) else { return }
         try? FileManager.default.removeItem(at: request)
-        let name = isConnected() ? "dispatch-approved" : "dispatch-refused"
+        let name = verifyTarget() ? "dispatch-approved" : "dispatch-refused"
         try? Data().write(to: directory.appendingPathComponent(name), options: .atomic)
     }
 }

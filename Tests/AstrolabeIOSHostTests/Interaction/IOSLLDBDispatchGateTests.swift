@@ -34,7 +34,7 @@ final class IOSLLDBDispatchGateTests: XCTestCase {
         """#
         let result = try IOSLLDBProcess.run(
             executable: "/bin/sh", arguments: ["-c", child, "dispatch-probe", directory.path], timeout: 5,
-            dispatchGate: IOSLLDBDispatchGate(directory: directory, isConnected: { isConnected })
+            dispatchGate: IOSLLDBDispatchGate(directory: directory, verifyTarget: { isConnected })
         )
         XCTAssertEqual(result.status, 0)
         return String(decoding: result.stdout, as: UTF8.self)

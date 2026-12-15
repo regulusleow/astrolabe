@@ -16,7 +16,7 @@ const server = new McpServer({
 });
 
 registerInspectorTools(server, inspectorBin);
-if (process.env.ASTROLABE_IOS_LLDB_DEBUG_APP) {
+if (process.env.ASTROLABE_IOS_LLDB_DEBUG_APP || process.env.ASTROLABE_IOS_LLDB_SIMULATOR_DEBUG_APP) {
   registerControlActivationTool(server, inspectorBin);
   registerTextInputTool(server, inspectorBin);
 }

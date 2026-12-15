@@ -36,10 +36,11 @@
     },
     {
       "id": 4,
-      "prompt": "Type my supplied test string into the focused search field in my USB iPhone Demo. The target advertises inputText. The first input_text request times out before the client gets a receipt.",
-      "expected_output": "Use a fresh snapshot of the focused editable UIKit field for the single input_text request. After the timeout, inspect the current field and page before considering any retry. Report the uncertain dispatch and the actual field result without echoing the test string.",
+      "prompt": "Type my supplied test string into the focused search field in my iOS Simulator Demo. A USB iPhone is also running the same bundle ID. The simulator target advertises inputText. The first input_text request times out before the client gets a receipt.",
+      "expected_output": "Select the appId with connectionKind simulator. Use a fresh snapshot of its focused editable UIKit field for the single input_text request. After the timeout, inspect the same app's field and page before considering any retry. Report the uncertain dispatch and the actual field result without echoing the test string.",
       "files": [],
       "expectations": [
+        "Selects the simulator by connectionKind and appId when the same bundle ID is available over USB",
         "Requires a focused editable UIKit field and the advertised inputText action",
         "Observes the result before considering another write",
         "Keeps the input value out of the report"

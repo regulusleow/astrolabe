@@ -234,10 +234,10 @@ export function registerControlActivationTool(
     "activate_control",
     {
       title: "Activate a Debug UIKit Control",
-      description: "Send touchUpInside once to a visible UIKit control in an authorized USB iOS Debug app. Confirm activateControl is listed for the app in list_apps. Use a fresh snapshot and the target control's oid. Check dispatch status and callbackTrace separately, then verify the expected page using a new snapshot. Observe the app before deciding whether to retry an uncertain action.",
+      description: "Send touchUpInside once to a visible UIKit control in an authorized iOS Debug app on a USB device or simulator. Confirm activateControl is listed for the app in list_apps. Use a fresh snapshot and the target control's oid. Check dispatch status and callbackTrace separately, then verify the expected page using a new snapshot. Observe the app before deciding whether to retry an uncertain action.",
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
       inputSchema: {
-        appId: z.string().min(1).describe("USB iOS appId returned by list_apps"),
+        appId: z.string().min(1).describe("iOS appId returned by list_apps"),
         snapshotId: z.guid().describe("Fresh snapshotId containing the target control"),
         oid: z.string().min(1).describe("Native control oid from the same snapshot")
       },
@@ -258,10 +258,10 @@ export function registerTextInputTool(
     "input_text",
     {
       title: "Insert Text in a Debug UIKit Field",
-      description: "Insert text once into an editable, focused UITextField or UITextView in an authorized USB iOS Debug app. Confirm inputText is listed for the app in list_apps. Use a fresh snapshot and the target's oid. Secure text, passwords, and one-time codes require manual entry. Verify the result with a fresh snapshot before deciding whether to retry.",
+      description: "Insert text once into an editable, focused UITextField or UITextView in an authorized iOS Debug app on a USB device or simulator. Confirm inputText is listed for the app in list_apps. Use a fresh snapshot and the target's oid. Secure text, passwords, and one-time codes require manual entry. Verify the result with a fresh snapshot before deciding whether to retry.",
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
       inputSchema: {
-        appId: z.string().min(1).describe("USB iOS appId returned by list_apps"),
+        appId: z.string().min(1).describe("iOS appId returned by list_apps"),
         snapshotId: z.guid().describe("Fresh snapshotId containing the target text input"),
         oid: z.string().min(1).describe("Native text input oid from the same snapshot"),
         text: z.string().min(1).refine(value => Buffer.byteLength(value, "utf8") <= 16384, {

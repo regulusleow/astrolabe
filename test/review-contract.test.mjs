@@ -120,7 +120,7 @@ test("Astrolabe skill metadata and evals match the simplified contract", async (
   assert.match(metadata, /running mobile app UI/i);
   assert.match(metadata, /\$astrolabe/);
   assert.equal(evalCatalog.skill_name, "astrolabe");
-  assert.match(metadata, /USB UIKit actions/);
+  assert.match(metadata, /iOS UIKit actions/);
   assert.deepEqual(evalCatalog.evals.map((entry) => entry.id), [1, 2, 3, 4]);
   for (const entry of evalCatalog.evals) {
     assert.equal(typeof entry.prompt, "string");

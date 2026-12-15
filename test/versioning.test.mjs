@@ -47,6 +47,10 @@ test("version synchronization updates release metadata and preserves local docum
       "0.2.0"
     );
     assert.equal(
+      readJSON(join(fixture.root, "package-lock.json")).packages["mcp-adapter"].version,
+      "0.2.0"
+    );
+    assert.equal(
       readJSON(join(fixture.root, "mcp-adapter/package.json")).version,
       "0.2.0"
     );
@@ -85,6 +89,11 @@ test("version checks and synchronization work without local documentation", () =
 test("version consistency reports each drifted artifact", () => {
   const fixture = makeVersionFixture();
   try {
+    const rootLockfilePath = join(fixture.root, "package-lock.json");
+    const rootLockfile = readJSON(rootLockfilePath);
+    rootLockfile.packages["mcp-adapter"].version = "0.0.8";
+    writeJSON(rootLockfilePath, rootLockfile);
+
     const adapterPackagePath = join(fixture.root, "mcp-adapter/package.json");
     const adapterPackage = readJSON(adapterPackagePath);
     adapterPackage.version = "0.0.9";
@@ -92,7 +101,10 @@ test("version consistency reports each drifted artifact", () => {
 
     assert.deepEqual(
       versionConsistencyIssues(fixture.root),
-      ["mcp-adapter/package.json: expected 0.1.2, found 0.0.9"]
+      [
+        'package-lock.json#packages["mcp-adapter"]: expected 0.1.2, found 0.0.8',
+        "mcp-adapter/package.json: expected 0.1.2, found 0.0.9"
+      ]
     );
   } finally {
     fixture.cleanup();
@@ -427,7 +439,8 @@ function makeVersionFixture() {
     version: "0.1.2",
     lockfileVersion: 3,
     packages: {
-      "": { name: "astrolabe", version: "0.1.2" }
+      "": { name: "astrolabe", version: "0.1.2" },
+      "mcp-adapter": { name: "@astrolabe/mcp-adapter", version: "0.1.2" }
     }
   });
   writeJSON(join(root, "mcp-adapter/package.json"), {

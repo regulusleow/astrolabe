@@ -14,8 +14,12 @@ import time
 def _run(args, report):
     app = args.app.resolve()
     with (app / "Info.plist").open("rb") as info_file:
-        bundle_id = plistlib.load(info_file)["CFBundleIdentifier"]
-    environment = {**os.environ, "ASTROLABE_IOS_LLDB_DEBUG_APP": str(app)}
+        info = plistlib.load(info_file)
+    bundle_id = info["CFBundleIdentifier"]
+    simulator_build = "iPhoneSimulator" in info.get("CFBundleSupportedPlatforms", [])
+    connection_kind = "simulator" if simulator_build else "usb"
+    debug_app_key = "ASTROLABE_IOS_LLDB_SIMULATOR_DEBUG_APP" if simulator_build else "ASTROLABE_IOS_LLDB_DEBUG_APP"
+    environment = {**os.environ, debug_app_key: str(app)}
     controls = {
         "open-list": ("openList", "openList:", {"list": None, "firstRow": "Test Item 01"}),
         "increment": ("increment", "incrementCount:", {"entry": None, "countValue": "Count 1"}),
@@ -43,13 +47,13 @@ def _run(args, report):
         return envelope["data"]
 
     discovered = call("discovery", "list-apps")["apps"]
-    matches = [item for item in discovered if item["connectionKind"] == "usb"
+    matches = [item for item in discovered if item["connectionKind"] == connection_kind
                and item["applicationIdentifier"] == bundle_id]
     if len(matches) != 1 or matches[0]["compatibility"]["status"] != "compatible":
-        raise RuntimeError("Expected one compatible USB installation of the Demo")
+        raise RuntimeError(f"Expected one compatible {connection_kind} installation of the Demo")
     demo = matches[0]
     app_id, pid = demo["appId"], demo["processIdentifier"]
-    report.update(appId=app_id, pid=pid, runtime=demo["compatibility"]["runtimeVersion"])
+    report.update(appId=app_id, pid=pid, connectionKind=connection_kind, runtime=demo["compatibility"]["runtimeVersion"])
 
     def snapshot(label, timeout=30):
         observed = call(label, "inspect-screen", app_id, "--target-limit", "6", timeout=timeout)

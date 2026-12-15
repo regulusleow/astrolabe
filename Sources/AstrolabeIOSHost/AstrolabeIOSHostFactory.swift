@@ -34,9 +34,14 @@ package enum AstrolabeIOSHostFactory {
             .nodeDetailIssueInterpreter(UIKitNodeDetailSemanticIssueInterpreter())
             .visualDiffIssueInterpreter(UIKitVisualDiffIssueInterpreter())
             .namedMaskResolver(IOSSystemScreenshotNamedMaskResolver())
-        if let path = ProcessInfo.processInfo.environment["ASTROLABE_IOS_LLDB_DEBUG_APP"],
-           let app = try? IOSLLDBDebugApp(path: path) {
-            module = module.interactionProvider(try IOSLLDBInteractionProvider(debugApp: app))
+        let environment = ProcessInfo.processInfo.environment
+        let debugApps = Dictionary(uniqueKeysWithValues: [InteractionDeviceKind.physical, .virtual].compactMap { kind in
+            environment[kind.iosLLDBDebugAppEnvironmentKey]
+                .flatMap { try? IOSLLDBDebugApp(path: $0, deviceKind: kind) }
+                .map { (kind, $0) }
+        })
+        if !debugApps.isEmpty {
+            module = module.interactionProvider(try IOSLLDBInteractionProvider(debugApps: debugApps))
         }
         return try module.build()
     }

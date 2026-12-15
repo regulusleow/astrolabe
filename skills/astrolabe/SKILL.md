@@ -1,6 +1,6 @@
 ---
 name: astrolabe
-description: Use when inspecting a running app UI, reviewing implementation against supplied designs, or testing explicitly requested UIKit interactions on an eligible USB Debug app.
+description: Use when inspecting a running app UI, reviewing implementation against supplied designs, or testing explicitly requested UIKit interactions on an eligible iOS device or simulator.
 ---
 
 # Astrolabe
@@ -42,7 +42,12 @@ If multiple nodes match, narrow the selector instead of guessing. When evidence 
 
 ## 3. Authorized Debug interaction
 
-Run interactions only on explicit user request. Keep the paired iPhone unlocked over USB with Developer Mode enabled and the signed Debug app in the foreground. Start the MCP server with `ASTROLABE_IOS_LLDB_DEBUG_APP` pointing to the matching local Debug `.app`. Check the target's entry in `interactionActionsByAppId` from `list_apps` and require the advertised action before proceeding. After unlock or foreground return, discover the target again and capture a fresh snapshot.
+Run interactions only on explicit user request. Keep the Debug app in the foreground. Configure the MCP server with the absolute path of the matching local Debug `.app` for the target.
+
+- For a USB iOS device, set `ASTROLABE_IOS_LLDB_DEBUG_APP` to the signed device build. Keep the paired device unlocked with Developer Mode enabled.
+- For iOS Simulator, set `ASTROLABE_IOS_LLDB_SIMULATOR_DEBUG_APP` to the build installed on the booted simulator.
+
+Use `list_apps` to select the `appId` with the requested `connectionKind`. Require the action advertised for that `appId` in `interactionActionsByAppId`. After unlock or foreground return, discover the target again and capture a fresh snapshot.
 
 1. Confirm the entry page using `inspect_screen`. Use `find_nodes` with that snapshot to identify exactly one visible native control, preferably by its accessibility identifier.
 2. For `activateControl`, call `activate_control` once with `appId`, `snapshotId`, and `oid`. Allow at least 180 seconds for the client request so the Host can complete debugger cleanup. Record the dispatch status, callback trace, and detach status.

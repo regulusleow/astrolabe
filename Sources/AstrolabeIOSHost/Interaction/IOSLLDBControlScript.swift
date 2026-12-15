@@ -34,23 +34,30 @@ enum IOSLLDBControlScript {
             raise Refusal("cancelled", "Control activation was cancelled")
 
 
-    def verify_dispatch_connection(directory):
+    def verify_dispatch_target(directory, usb):
         (directory / "dispatch-check").touch()
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline:
             check_cancel(directory)
             if (directory / "dispatch-refused").exists():
-                raise Refusal("usb_device_unavailable", "The target USB device disconnected before dispatch")
+                if usb:
+                    raise Refusal("usb_device_unavailable", "The target USB device disconnected before dispatch")
+                raise Refusal("process_changed", "The target simulator process changed before dispatch")
             if (directory / "dispatch-approved").exists():
                 return
             time.sleep(0.02)
-        raise Refusal("usb_device_unavailable", "Could not reverify the target USB device before dispatch")
+        if usb:
+            raise Refusal("usb_device_unavailable", "Could not reverify the target USB device before dispatch")
+        raise Refusal("process_changed", "Could not reverify the target simulator process before dispatch")
 
 
     def attach(debugger, request):
         debugger.SetAsync(True)
-        command(debugger, "device select " + request["device"])
-        command(debugger, "device process attach -p " + str(request["pid"]))
+        if request.get("device"):
+            command(debugger, "device select " + request["device"])
+            command(debugger, "device process attach -p " + str(request["pid"]))
+        else:
+            command(debugger, "process attach --pid " + str(request["pid"]))
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             process = debugger.GetSelectedTarget().GetProcess()
@@ -208,13 +215,13 @@ enum IOSLLDBControlScript {
             }
             raise Refusal(*reasons.get(code, ("preflight_failed", "LLDB returned no control lookup result")))
         if text is not None:
-            dispatch(frame, options, directory, response, text=text)
+            dispatch(frame, options, directory, response, usb=bool(request.get("device")), text=text)
             return
         observer = CallbackObserver(frame)
         try:
             observer.arm(frame, options, directory)
             check_cancel(directory)
-            dispatch(frame, options, directory, response)
+            dispatch(frame, options, directory, response, usb=bool(request.get("device")))
         finally:
             try:
                 response["callbackTrace"] = observer.finish(response["disposition"])
@@ -222,14 +229,14 @@ enum IOSLLDBControlScript {
                 observer.remove()
 
 
-    def dispatch(frame, options, directory, response, text=None):
+    def dispatch(frame, options, directory, response, usb, text=None):
         expression = (
             "@import UIKit; [(UIControl *)$astrolabe_target sendActionsForControlEvents:UIControlEventTouchUpInside]; "
             "$astrolabe_control_status = 0; $astrolabe_control_status"
         )
         if text is not None:
             expression = (directory / "input.txt").read_text(encoding="utf-8").replace("ASTROLABE_TEXT", literal(text))
-        verify_dispatch_connection(directory)
+        verify_dispatch_target(directory, usb)
         (directory / "dispatch-started").touch()
         response["disposition"] = "unknown"
         # LLDB can count hits here while ignoring breakpoint stops inside the expression.

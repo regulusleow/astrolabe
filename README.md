@@ -21,7 +21,7 @@ Android View inspection uses
   or recorded baselines.
 - Query nodes and verify style, layout, and node-detail expectations.
 - Keep related hierarchy operations bound to a frozen page snapshot.
-- Activate UIKit controls and enter text in an opted-in Debug app on a USB iPhone.
+- Activate UIKit controls and enter text in opted-in Debug apps on USB iOS devices and simulators.
 - Apply allowlisted, in-memory presentation patches in Debug builds and revert
   them without changing source code or persistent application state.
 - Expose the same inspection workflow through CLI commands, MCP tools, and the
@@ -147,20 +147,23 @@ always use the latest screen.
 
 The installed MCP server exposes the same capabilities to Codex, OpenCode, and
 Claude Code. The bundled skill guides read-only design review and explicitly
-requested UIKit interaction tests on eligible USB Debug apps.
+requested UIKit interaction tests on eligible iOS Debug apps.
 
-### UIKit interaction on a USB iPhone
+### UIKit interaction on iOS devices and simulators
 
-Connect an unlocked, paired iPhone over USB with Developer Mode enabled. Run
-a signed Debug app in the foreground. Embed
-[Astrolabe Runtime iOS 2.5.0](https://github.com/regulusleow/astrolabe-runtime-ios/tree/2.5.0)
-to restore the Runtime connection when the app returns from the background.
+Run the Debug app with its Runtime enabled in the foreground. Set the variable
+for the target to the absolute path of the matching local `.app`.
 
-Set `ASTROLABE_IOS_LLDB_DEBUG_APP` to the absolute path of the local `.app`
-that matches the installed Debug build. For MCP, set the variable in the
-Astrolabe server's environment and restart the client. Use `list-apps` to check
-the advertised actions. Set `app_id`, `snapshot_id`, and `oid` from app discovery
-and the target control in a fresh snapshot.
+| Target | Environment variable | Requirements |
+| --- | --- | --- |
+| USB iOS device | `ASTROLABE_IOS_LLDB_DEBUG_APP` | Paired and unlocked, with Developer Mode enabled. Use the signed device Debug build. |
+| iOS Simulator | `ASTROLABE_IOS_LLDB_SIMULATOR_DEBUG_APP` | Boot the simulator and run the app. Use the simulator Debug build that matches the installed executable. |
+
+Set both variables to use both targets in the same session. For MCP, configure
+the variables in the Astrolabe server's environment and restart the client. Use
+`list-apps` or `list_apps` to select the app by `appId` and `connectionKind`, then
+check `interactionActionsByAppId`. Get `snapshot_id` and `oid` from a fresh
+snapshot of the selected app.
 
 ```bash
 astrolabe activate-control "$app_id" --snapshot-id "$snapshot_id" --oid "$oid" --json
@@ -172,7 +175,8 @@ UTF-8 from standard input in the CLI and uses an already focused `UITextField`
 or `UITextView`. Enter passwords and verification codes manually. Check a fresh
 page snapshot after either action. After unlocking the phone or returning to the
 app, discover the target again and take a fresh snapshot before acting. If
-dispatch is uncertain, inspect the page before retrying.
+dispatch is uncertain, inspect the page before retrying. Runtime 2.5.0 restores
+the connection when the app returns from the background. [Astrolabe Runtime iOS 2.5.0](https://github.com/regulusleow/astrolabe-runtime-ios/tree/2.5.0)
 
 ### SwiftUI
 

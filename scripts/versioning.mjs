@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const hostMetadataPath = "Sources/AstrolabeCLI/CommandLine/AstrolabeHostMetadata.swift";
+const rootLockfilePackageKeys = ["", "mcp-adapter"];
 
 export const versionedPaths = Object.freeze([
   hostMetadataPath,
@@ -42,14 +43,19 @@ export function synchronizeRepositoryVersion(projectRoot, version) {
 
   const updates = [
     packageVersionUpdate(join(projectRoot, "package.json"), version),
-    packageLockVersionUpdate(join(projectRoot, "package-lock.json"), version),
+    packageLockVersionUpdate(
+      join(projectRoot, "package-lock.json"),
+      version,
+      rootLockfilePackageKeys
+    ),
     packageVersionUpdate(
       join(projectRoot, "mcp-adapter/package.json"),
       version
     ),
     packageLockVersionUpdate(
       join(projectRoot, "mcp-adapter/package-lock.json"),
-      version
+      version,
+      [""]
     ),
     textVersionUpdate(
       join(projectRoot, hostMetadataPath),
@@ -75,7 +81,8 @@ export function versionConsistencyIssues(projectRoot) {
     join(projectRoot, "package-lock.json"),
     "package-lock.json",
     expectedVersion,
-    issues
+    issues,
+    rootLockfilePackageKeys
   );
   inspectJSONVersion(
     join(projectRoot, "mcp-adapter/package.json"),
@@ -87,7 +94,8 @@ export function versionConsistencyIssues(projectRoot) {
     join(projectRoot, "mcp-adapter/package-lock.json"),
     "mcp-adapter/package-lock.json",
     expectedVersion,
-    issues
+    issues,
+    [""]
   );
   inspectTextVersion(
     join(projectRoot, hostMetadataPath),
@@ -110,13 +118,16 @@ function packageVersionUpdate(path, version) {
   return { path, content: jsonString(packageJSON) };
 }
 
-function packageLockVersionUpdate(path, version) {
+function packageLockVersionUpdate(path, version, packageKeys) {
   const packageLock = readJSON(path);
-  if (!packageLock.packages?.[""]) {
-    throw new Error(`Missing root package metadata in npm lockfile: ${path}`);
+  for (const key of packageKeys) {
+    const packageMetadata = packageLock.packages?.[key];
+    if (!packageMetadata) {
+      throw new Error(`Missing packages[${JSON.stringify(key)}] in npm lockfile: ${path}`);
+    }
+    packageMetadata.version = version;
   }
   packageLock.version = version;
-  packageLock.packages[""].version = version;
   return { path, content: jsonString(packageLock) };
 }
 
@@ -129,13 +140,13 @@ function textVersionUpdate(path, pattern, replacement) {
   return { path, content: source.replace(pattern, replacement) };
 }
 
-function inspectJSONVersion(path, displayPath, expectedVersion, issues) {
+function inspectJSONVersion(path, displayPath, expectedVersion, issues, packageKeys = []) {
   const value = readJSON(path);
   appendVersionIssue(displayPath, value.version, expectedVersion, issues);
-  if (displayPath.endsWith("package-lock.json")) {
+  for (const key of packageKeys) {
     appendVersionIssue(
-      `${displayPath}#packages[\"\"]`,
-      value.packages?.[""]?.version,
+      `${displayPath}#packages[${JSON.stringify(key)}]`,
+      value.packages?.[key]?.version,
       expectedVersion,
       issues
     );

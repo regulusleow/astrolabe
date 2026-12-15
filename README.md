@@ -148,6 +148,23 @@ The installed MCP server exposes the same capabilities to Codex, OpenCode, and
 Claude Code. The bundled skill guides read-only UI inspection and comparison
 with developer-provided design references.
 
+### UIKit interaction on a USB iPhone
+
+Set `ASTROLABE_IOS_LLDB_DEBUG_APP` to the absolute path of the signed Debug
+`.app` that matches the installed build. For MCP, set it in the server's
+environment before launch. Use `list-apps` to check which actions the target
+advertises, then resolve the control in a fresh snapshot.
+
+```bash
+astrolabe activate-control <app-id> --snapshot-id <snapshot-id> --oid <oid> --json
+astrolabe input-text <app-id> --snapshot-id <snapshot-id> --oid <oid> --json < test-input.txt
+```
+
+The MCP equivalents are `activate_control` and `input_text`. Text input uses an
+already focused `UITextField` or `UITextView`. Enter passwords and verification
+codes manually. Check a fresh page snapshot after either action. If dispatch is
+uncertain, inspect the page before retrying.
+
 ### SwiftUI
 
 Use an iOS Runtime that supports SwiftUI inspection. Add `--include-semantics`

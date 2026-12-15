@@ -32,7 +32,9 @@ export const nativeCommandNames = new Set([
   "apply-attribute-patch",
   "list-attribute-patches",
   "revert-attribute-patch",
-  "clear-attribute-patches"
+  "clear-attribute-patches",
+  "activate-control",
+  "input-text"
 ]);
 
 /**
@@ -105,7 +107,7 @@ function helpText() {
   astrolabe check --client <codex|opencode|claude-code>
   astrolabe doctor [--verbose [--json]]
   astrolabe mcp
-  astrolabe <inspection-command> [arguments]
+  astrolabe <inspection-or-interaction-command> [arguments]
 `;
 }
 

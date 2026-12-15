@@ -2,7 +2,7 @@
 //  MacOSWindowScreenshotProvider.swift
 //  astrolabe
 //
-//  Created by regulusleow on 2026/12/10.
+//  Created by 轩辕十四 on 2026/12/10.
 //
 
 import AstrolabeCLI

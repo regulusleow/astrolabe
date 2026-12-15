@@ -2,7 +2,7 @@
 //  ASTUSBHub.m
 //  astrolabe
 //
-//  Created by regulusleow on 2026/7/12.
+//  Created by 轩辕十四 on 2026/7/12.
 //
 //  Portions derived from PeerTalk and LookinServer.
 //  See THIRD_PARTY_NOTICES for license and attribution details.

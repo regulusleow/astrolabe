@@ -2,7 +2,7 @@
 //  IOSLLDBInteractionProvider.swift
 //  astrolabe
 //
-//  Created by regulusleow on 2026/12/15.
+//  Created by 轩辕十四 on 2026/12/15.
 //
 
 import AstrolabeCLI

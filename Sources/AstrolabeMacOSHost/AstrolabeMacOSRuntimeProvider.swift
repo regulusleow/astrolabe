@@ -2,7 +2,7 @@
 //  AstrolabeMacOSRuntimeProvider.swift
 //  astrolabe
 //
-//  Created by regulusleow on 2026/11/20.
+//  Created by 轩辕十四 on 2026/11/20.
 //
 
 import AstrolabeCLI

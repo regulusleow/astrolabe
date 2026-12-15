@@ -1,0 +1,53 @@
+@import UIKit;
+({
+    int status = 1;
+    if ([NSThread isMainThread] &&
+        getpid() == ASTROLABE_DEMO_PID &&
+        [[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"ASTROLABE_DEMO_BUNDLE_ID"] &&
+        [[NSUserDefaults standardUserDefaults] boolForKey:@"AstrolabeLLDBDemo"]) {
+        status = 2;
+        NSMutableArray *windows = [NSMutableArray array];
+        for (UIScene *scene in [[UIApplication sharedApplication] connectedScenes]) {
+            if ([scene isKindOfClass:[UIWindowScene class]] &&
+                [scene activationState] == UISceneActivationStateForegroundActive) {
+                UIWindow *window = [(UIWindowScene *)scene keyWindow];
+                if (window != nil && ![window isHidden]) {
+                    [windows addObject:window];
+                }
+            }
+        }
+        if ([windows count] == 1) {
+            status = 3;
+            UIWindow *window = [windows firstObject];
+            NSMutableArray *pending = [NSMutableArray arrayWithObject:window];
+            NSMutableArray *matches = [NSMutableArray array];
+            while ([pending count] != 0) {
+                UIView *view = [pending lastObject];
+                [pending removeLastObject];
+                if ([view isHidden] || [view alpha] <= 0.01 || ![view isUserInteractionEnabled]) {
+                    continue;
+                }
+                if ([[view accessibilityIdentifier] isEqualToString:@"ASTROLABE_DEMO_CONTROL_ID"]) {
+                    [matches addObject:view];
+                }
+                [pending addObjectsFromArray:[view subviews]];
+            }
+            UIControl *control = [matches firstObject];
+            if ([matches count] == 1 && [control isKindOfClass:[UIControl class]] &&
+                [control isEnabled] && ([control allControlEvents] & UIControlEventTouchUpInside) != 0 &&
+                [control window] == window && !CGRectIsEmpty([control bounds])) {
+                status = 4;
+                CGRect frame = [control bounds];
+                CGPoint center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+                CGPoint point = [control convertPoint:center toView:window];
+                UIView *hit = [window hitTest:point withEvent:nil];
+                if (hit == control || [hit isDescendantOfView:control]) {
+                    [control sendActionsForControlEvents:UIControlEventTouchUpInside];
+                    status = 0;
+                }
+            }
+        }
+    }
+    $astrolabe_demo_status = status;
+    status;
+})

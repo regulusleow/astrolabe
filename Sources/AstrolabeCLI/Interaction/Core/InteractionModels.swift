@@ -9,6 +9,7 @@ import Foundation
 
 package enum InteractionActionKind: String, Equatable, Hashable {
     case tap
+    case activateControl
     case longPress
     case inputText
     case swipe
@@ -66,10 +67,33 @@ package enum InteractionLocator: Equatable {
     case accessibilityLabel(String)
     case alias(String)
     case point(InteractionPoint)
+    case control(InteractionControlLocator)
+}
+
+package struct InteractionControlLocator: Equatable {
+    /// Application identifier observed in the Runtime session.
+    package let applicationIdentifier: String
+    /// Concrete native class reported by the hierarchy.
+    package let className: String
+    /// Preferred stable accessibility identifier when available.
+    package let identifier: String?
+    /// Accessibility label used together with class and frame when the identifier is absent.
+    package let label: String?
+    /// Bounds in logical screen coordinates from the current Runtime snapshot.
+    package let screenFrame: CGRect
+
+    init(applicationIdentifier: String, className: String, identifier: String?, label: String?, screenFrame: CGRect) {
+        self.applicationIdentifier = applicationIdentifier
+        self.className = className
+        self.identifier = identifier
+        self.label = label
+        self.screenFrame = screenFrame
+    }
 }
 
 package enum InteractionAction: Equatable {
     case tap
+    case activateControl
     case longPress(duration: TimeInterval)
     case inputText(String)
     case swipe(to: InteractionPoint, duration: TimeInterval)
@@ -79,6 +103,8 @@ package enum InteractionAction: Equatable {
         switch self {
         case .tap:
             .tap
+        case .activateControl:
+            .activateControl
         case .longPress:
             .longPress
         case .inputText:
@@ -105,7 +131,7 @@ package enum InteractionAction: Equatable {
             guard !key.isEmpty else {
                 throw InteractionError.invalidInput("Interaction key must not be empty")
             }
-        case .tap, .inputText:
+        case .tap, .activateControl, .inputText:
             break
         }
     }
@@ -192,10 +218,22 @@ package struct InteractionRequest: Equatable {
     }
 }
 
-package enum InteractionExecutionStatus: Equatable {
+package enum InteractionExecutionStatus: String, Equatable {
     case sent
     case confirmed
     case uncertain
+}
+
+package struct InteractionEvidence: Equatable {
+    /// Whether LLDB explicitly completed the detach.
+    package let detached: Bool
+    /// Diagnostic describing any incomplete observation or debugger cleanup.
+    package let diagnostic: String?
+
+    package init(detached: Bool, diagnostic: String? = nil) {
+        self.detached = detached
+        self.diagnostic = diagnostic
+    }
 }
 
 package struct InteractionResult: Equatable {
@@ -205,9 +243,13 @@ package struct InteractionResult: Equatable {
     /// Execution certainty reported by the selected Provider.
     package let status: InteractionExecutionStatus
 
-    package init(request: InteractionRequest, status: InteractionExecutionStatus) {
+    /// Optional evidence collected while performing this action.
+    package let evidence: InteractionEvidence?
+
+    package init(request: InteractionRequest, status: InteractionExecutionStatus, evidence: InteractionEvidence? = nil) {
         self.request = request
         self.status = status
+        self.evidence = evidence
     }
 }
 

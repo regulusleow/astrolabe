@@ -18,19 +18,22 @@ struct AppCommandGroup: CLICommandHandling {
     private let snapshotArgumentParser: PageSnapshotArgumentParser
     private let captureHierarchyParser: CaptureHierarchyCommandParser
     private let hierarchyProjectionBuilder: HierarchyProjectionBuilder
+    private let interactionRegistry: InteractionRegistry?
 
     init(
         service: any RuntimeApplicationDiscovering & RuntimeUIAppDiscoveryDiagnosing,
         hierarchyResolver: PageHierarchyResolver,
         snapshotArgumentParser: PageSnapshotArgumentParser = PageSnapshotArgumentParser(),
         captureHierarchyParser: CaptureHierarchyCommandParser = CaptureHierarchyCommandParser(),
-        hierarchyProjectionBuilder: HierarchyProjectionBuilder = HierarchyProjectionBuilder()
+        hierarchyProjectionBuilder: HierarchyProjectionBuilder = HierarchyProjectionBuilder(),
+        interactionRegistry: InteractionRegistry? = nil
     ) {
         self.service = service
         self.hierarchyResolver = hierarchyResolver
         self.snapshotArgumentParser = snapshotArgumentParser
         self.captureHierarchyParser = captureHierarchyParser
         self.hierarchyProjectionBuilder = hierarchyProjectionBuilder
+        self.interactionRegistry = interactionRegistry
     }
 
     func run(command: String, arguments: [String]) throws -> CLICommandOutput {
@@ -46,13 +49,19 @@ struct AppCommandGroup: CLICommandHandling {
 
     private func runListApps() throws -> CLICommandOutput {
         let apps = try service.fetchApps()
+        let actions = apps.reduce(into: [String: [String]]()) { available, app in
+            if let kinds = interactionRegistry?.availableActions(for: app), !kinds.isEmpty {
+                available[app.appId] = kinds
+            }
+        }
         return .appList(
             CommandResult(
                 success: true,
                 error: nil,
                 data: AppListPayload(
                     apps: apps,
-                    diagnostics: service.appDiscoveryDiagnostics()
+                    diagnostics: service.appDiscoveryDiagnostics(),
+                    interactionActionsByAppId: actions.isEmpty ? nil : actions
                 ),
                 command: "list-apps"
             )

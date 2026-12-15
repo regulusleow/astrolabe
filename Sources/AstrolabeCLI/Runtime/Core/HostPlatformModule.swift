@@ -104,6 +104,9 @@ package struct HostPlatformModule {
 
     /// Optional platform named screenshot mask resolver.
     let namedMaskResolver: (any ScreenshotNamedMaskResolving)?
+
+    /// Optional Host-side interaction provider.
+    let interactionProvider: (any PlatformInteractionPerforming)?
 }
 
 package struct HostPlatformModuleBuilder {
@@ -122,6 +125,7 @@ package struct HostPlatformModuleBuilder {
     private var detailIssueInterpreter: (any NodeDetailSemanticIssueInterpreting)?
     private var diffIssueInterpreter: (any VisualDiffIssueInterpreting)?
     private var maskResolver: (any ScreenshotNamedMaskResolving)?
+    private var hostInteractionProvider: (any PlatformInteractionPerforming)?
 
     package init(provider: any RuntimeUIProviderTargeting) {
         self.provider = provider
@@ -225,6 +229,12 @@ package struct HostPlatformModuleBuilder {
         return result
     }
 
+    package func interactionProvider(_ value: any PlatformInteractionPerforming) -> Self {
+        var result = self
+        result.hostInteractionProvider = value
+        return result
+    }
+
     package func build() throws -> HostPlatformModule {
         let registeredCapabilities = registeredCapabilities
         guard provider.descriptor.capabilities == registeredCapabilities else {
@@ -272,7 +282,8 @@ package struct HostPlatformModuleBuilder {
             nodeDetailSemanticMapper: detailSemanticMapper,
             nodeDetailIssueInterpreter: detailIssueInterpreter,
             visualDiffIssueInterpreter: diffIssueInterpreter,
-            namedMaskResolver: maskResolver
+            namedMaskResolver: maskResolver,
+            interactionProvider: hostInteractionProvider
         )
     }
 

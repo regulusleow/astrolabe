@@ -8,6 +8,7 @@
 import AstrolabeCLI
 import AstrolabeIOSInspection
 import AstrolabeIOSScreenshot
+import Foundation
 
 package enum AstrolabeIOSHostFactory {
     package static func makeCommandRunner() throws -> CLICommandRunner {
@@ -16,7 +17,7 @@ package enum AstrolabeIOSHostFactory {
 
     package static func makePlatformModule() throws -> HostPlatformModule {
         let provider = AstrolabeIOSRuntimeProvider()
-        return try HostPlatformModuleBuilder(provider: provider)
+        var module = HostPlatformModuleBuilder(provider: provider)
             .applicationDiscovery(provider)
             .appDiscoveryDiagnostics(provider)
             .hierarchyCapture(provider)
@@ -33,6 +34,10 @@ package enum AstrolabeIOSHostFactory {
             .nodeDetailIssueInterpreter(UIKitNodeDetailSemanticIssueInterpreter())
             .visualDiffIssueInterpreter(UIKitVisualDiffIssueInterpreter())
             .namedMaskResolver(IOSSystemScreenshotNamedMaskResolver())
-            .build()
+        if let path = ProcessInfo.processInfo.environment["ASTROLABE_IOS_LLDB_DEBUG_APP"],
+           let app = try? IOSLLDBDebugApp(path: path) {
+            module = module.interactionProvider(try IOSLLDBInteractionProvider(debugApp: app))
+        }
+        return try module.build()
     }
 }

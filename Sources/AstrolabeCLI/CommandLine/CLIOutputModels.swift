@@ -67,11 +67,16 @@ struct AppListPayload: Encodable {
     /// Diagnostics for connected Runtime endpoints that failed to complete the handshake.
     let diagnostics: [RuntimeAppDiscoveryDiagnostic]
 
+    /// Explicitly enabled Host interaction actions keyed by their current Runtime app ID.
+    let interactionActionsByAppId: [String: [String]]?
+
     init(
         apps: [InspectableAppRecord],
-        diagnostics: [RuntimeAppDiscoveryDiagnostic] = []
+        diagnostics: [RuntimeAppDiscoveryDiagnostic] = [],
+        interactionActionsByAppId: [String: [String]]? = nil
     ) {
         self.apps = apps
         self.diagnostics = diagnostics
+        self.interactionActionsByAppId = interactionActionsByAppId
     }
 }

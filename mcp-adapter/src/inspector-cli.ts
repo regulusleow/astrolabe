@@ -29,6 +29,7 @@ export type InspectorRunOptions = {
 export async function runInspector(inspectorBin: string, args: string[], options: InspectorRunOptions = {}): Promise<InspectorResult> {
   return await new Promise((resolvePromise) => {
     const timeoutMs = options.timeoutMs ?? inspectorTimeoutMs(args);
+    const activatingControl = args[0] === "activate-control";
     let didResolve = false;
     const child = spawn(inspectorBin, args, {
       stdio: ["ignore", "pipe", "pipe"]
@@ -58,14 +59,20 @@ export async function runInspector(inspectorBin: string, args: string[], options
     };
 
     const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
+      if (activatingControl) {
+        child.kill("SIGINT");
+      } else {
+        child.kill("SIGTERM");
+      }
       resolveOnce({
         exitedSuccessfully: false,
         stdout,
         stderr,
         errorCode: "mcp_adapter_cli_timeout",
         error: `Failure: Astrolabe Host timed out after ${timeoutMs}ms`,
-        recoverySuggestion: "Ensure the target app and Runtime are still running, then retry the current tool"
+        recoverySuggestion: activatingControl
+          ? "The event may have been sent. Inspect the target app before deciding whether to retry"
+          : "Ensure the target app and Runtime are still running, then retry the current tool"
       });
     }, timeoutMs);
 
@@ -100,6 +107,9 @@ export async function runInspector(inspectorBin: string, args: string[], options
 
 export function inspectorTimeoutMs(args: string[]): number {
   switch (args[0]) {
+    case "activate-control":
+      // Allow the Host to finish CoreDevice checks and the debugger's bounded cleanup.
+      return 160000;
     case "record-baseline":
     case "compare-baseline":
     case "inspect-diff":

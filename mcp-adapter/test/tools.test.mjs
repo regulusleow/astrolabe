@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerInspectorTools } from "../dist/tools.js";
+import { registerControlActivationTool, registerInspectorTools } from "../dist/tools.js";
 
 const expectedToolNames = [
   "list_apps",
@@ -66,6 +66,32 @@ test("MCP keeps the 23 platform-neutral tool names and advertises output envelop
   }
   assert.equal([...server.configs.keys()].some((name) => name.startsWith("ios_")), false);
   assert.equal([...server.configs.keys()].some((name) => name.startsWith("android_")), false);
+});
+
+test("opt-in control activation forwards a single structured action and preserves Host evidence", async () => {
+  const server = new FakeServer();
+  const calls = [];
+  const snapshotId = "11111111-1111-1111-1111-111111111111";
+  const data = {
+    status: "uncertain",
+    detached: false,
+    callbackTrace: { status: "incomplete", hitCount: 0, callbacks: [] },
+    observationSnapshotId: "22222222-2222-2222-2222-222222222222"
+  };
+  registerControlActivationTool(server, "/tmp/astrolabe", async (bin, args) => {
+    calls.push({ bin, args });
+    return successResult(data);
+  });
+
+  const config = server.configs.get("activate_control");
+  assert.deepEqual(Object.keys(config.inputSchema).sort(), ["appId", "oid", "snapshotId"]);
+  assert.equal(config.annotations.readOnlyHint, false);
+  assert.equal(config.annotations.idempotentHint, false);
+  const response = await server.handlers.get("activate_control")({ appId: "usb-app", snapshotId, oid: "15" });
+  assert.deepEqual(calls, [{ bin: "/tmp/astrolabe", args: [
+    "activate-control", "usb-app", "--snapshot-id", snapshotId, "--oid", "15", "--json"
+  ] }]);
+  assert.deepEqual(response.structuredContent.data, data);
 });
 
 test("MCP tool descriptions expose discovery, snapshot, coordinate, and source contracts", () => {

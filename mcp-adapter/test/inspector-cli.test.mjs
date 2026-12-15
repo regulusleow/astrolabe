@@ -9,6 +9,10 @@ test("baseline workflows use the extended MCP timeout", () => {
   assert.equal(inspectorTimeoutMs(["list-apps"]), 30000);
 });
 
+test("control activation allows time for CoreDevice and LLDB cleanup", () => {
+  assert.equal(inspectorTimeoutMs(["activate-control"]), 160000);
+});
+
 test("runInspector kills a hung CLI process after timeout", async () => {
   const result = await Promise.race([
     runInspector(process.execPath, ["-e", "setTimeout(() => {}, 500)"], { timeoutMs: 50 }),

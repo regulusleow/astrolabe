@@ -19,7 +19,7 @@ A successful build, passed unit tests, completed installation, or an app that wa
 
 If `list_apps` cannot find the target app, stop and ask the developer to launch it and keep it in the foreground. If compatibility does not allow inspection, report `compatibility.status` and `recoverySuggestion`, then stop. If the target state is not shown, state which UI, component, or state the developer must prepare, then wait for the developer.
 
-Keep acceptance read-only: do not click, scroll, type, trigger UI elements, events, routes or deep links, or change business state.
+Keep design acceptance read-only: do not click, scroll, type, trigger UI elements, events, routes or deep links, or change business state.
 
 After the developer prepares the target state, restart from `list_apps`.
 
@@ -40,7 +40,16 @@ After the app is restarted, killed, or reinstalled, run `list_apps` and `inspect
 
 If multiple nodes match, narrow the selector instead of guessing. When evidence is missing, report “unable to verify” instead of inferring runtime behavior from source code.
 
-## 3. Design consistency review
+## 3. Authorized Debug interaction
+
+Use `activate_control` only when the user requests an interaction test and `list_apps` reports `activateControl` under `interactionActionsByAppId` for the target USB Debug app. Start the MCP server with `ASTROLABE_IOS_LLDB_DEBUG_APP` pointing to the matching signed Debug `.app` to enable this tool. Allow at least 180 seconds for the client activation request so the Host can complete debugger cleanup. Keep design review read-only.
+
+1. Confirm the expected entry page, then use `find_nodes` with the same snapshot to identify exactly one visible native control, preferably by its accessibility identifier.
+2. Call `activate_control` once with `appId`, `snapshotId`, and `oid`. Record the dispatch status, callback trace, and detach status. Observe before deciding whether to retry if execution is uncertain or the tool times out.
+3. Set a finite page deadline. After detach, take fresh snapshots until the page marker and expected content are visible in the same snapshot or the deadline expires. Repeat observation only.
+4. Report event dispatch, callback hits, and the page assertion independently. If the page assertion times out, preserve the last snapshot and the missing conditions.
+
+## 4. Design consistency review
 
 Confirm the design references, target UI state, and runtime environment before inspecting the current screen. Design references may include design tool files, images, annotations, visual specifications, design systems, or an accepted reference UI. If the runtime state does not match the acceptance target, follow the prerequisites and wait for the developer.
 

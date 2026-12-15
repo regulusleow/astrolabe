@@ -225,6 +225,30 @@ type CheckLayoutInput = {
   tolerance?: number;
 };
 
+export function registerControlActivationTool(
+  server: McpServer,
+  inspectorBin: string,
+  inspectorRunner: InspectorRunner = runInspector
+): void {
+  server.registerTool(
+    "activate_control",
+    {
+      title: "Activate a Debug UIKit Control",
+      description: "Send touchUpInside once to a visible UIKit control in an authorized USB iOS Debug app. Confirm activateControl is listed for the app in list_apps. Use a fresh snapshot and the target control's oid. Check dispatch status and callbackTrace separately, then verify the expected page using a new snapshot. Observe the app before deciding whether to retry an uncertain action.",
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+      inputSchema: {
+        appId: z.string().min(1).describe("USB iOS appId returned by list_apps"),
+        snapshotId: z.guid().describe("Fresh snapshotId containing the target control"),
+        oid: z.string().min(1).describe("Native control oid from the same snapshot")
+      },
+      outputSchema: inspectorToolOutputSchema
+    },
+    async ({ appId, snapshotId, oid }) => toolResponse(await inspectorRunner(inspectorBin, [
+      "activate-control", appId, "--snapshot-id", snapshotId, "--oid", oid, "--json"
+    ]))
+  );
+}
+
 export function registerInspectorTools(
   server: McpServer,
   inspectorBin: string,

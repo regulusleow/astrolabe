@@ -146,8 +146,8 @@ and then cached for that snapshot. Screenshot and visual comparison commands
 always use the latest screen.
 
 The installed MCP server exposes the same capabilities to Codex, OpenCode, and
-Claude Code. The bundled skill guides read-only UI inspection and comparison
-with developer-provided design references.
+Claude Code. The bundled skill guides read-only design review and explicitly
+requested UIKit interaction tests on eligible USB Debug apps.
 
 ### UIKit interaction on a USB iPhone
 

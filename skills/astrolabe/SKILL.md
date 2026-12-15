@@ -1,6 +1,6 @@
 ---
 name: astrolabe
-description: Use when inspecting a running app UI or reviewing whether an implementation matches supplied design references.
+description: Use when inspecting a running app UI, reviewing implementation against supplied designs, or testing explicitly requested UIKit interactions on an eligible USB Debug app.
 ---
 
 # Astrolabe
@@ -42,14 +42,15 @@ If multiple nodes match, narrow the selector instead of guessing. When evidence 
 
 ## 3. Authorized Debug interaction
 
-Use `activate_control` only when the user requests an interaction test and `list_apps` reports `activateControl` under `interactionActionsByAppId` for the target USB Debug app. Start the MCP server with `ASTROLABE_IOS_LLDB_DEBUG_APP` pointing to the matching signed Debug `.app` to enable this tool. Allow at least 180 seconds for the client activation request so the Host can complete debugger cleanup. Keep design review read-only.
+Run interactions only on explicit user request. Keep the paired iPhone unlocked over USB with Developer Mode enabled and the signed Debug app in the foreground. Start the MCP server with `ASTROLABE_IOS_LLDB_DEBUG_APP` pointing to the matching local Debug `.app`. Check the target's entry in `interactionActionsByAppId` from `list_apps` and require the advertised action before proceeding. After unlock or foreground return, discover the target again and capture a fresh snapshot.
 
-1. Confirm the expected entry page, then use `find_nodes` with the same snapshot to identify exactly one visible native control, preferably by its accessibility identifier.
-2. Call `activate_control` once with `appId`, `snapshotId`, and `oid`. Record the dispatch status, callback trace, and detach status. Observe before deciding whether to retry if execution is uncertain or the tool times out.
-3. Set a finite page deadline. After detach, take fresh snapshots until the page marker and expected content are visible in the same snapshot or the deadline expires. Repeat observation only.
-4. Report event dispatch, callback hits, and the page assertion independently. If the page assertion times out, preserve the last snapshot and the missing conditions.
+1. Confirm the entry page using `inspect_screen`. Use `find_nodes` with that snapshot to identify exactly one visible native control, preferably by its accessibility identifier.
+2. For `activateControl`, call `activate_control` once with `appId`, `snapshotId`, and `oid`. Allow at least 180 seconds for the client request so the Host can complete debugger cleanup. Record the dispatch status, callback trace, and detach status.
+3. For `inputText`, call `input_text` once with `appId`, `snapshotId`, `oid`, and `text` for an already focused, editable `UITextField` or `UITextView`. Ask the user to enter passwords and verification codes directly. Keep the input value out of notes and reports.
+4. After detach, take fresh snapshots until the expected page or field state is visible or a finite deadline expires. If dispatch is uncertain or the tool times out, inspect the current state before considering a retry. Repeat observation during the assertion window.
+5. Report dispatch, observed callbacks when available, and the page or field assertion independently. If the assertion times out, preserve the last snapshot and the missing conditions.
 
-Use `input_text` when the user requests text input and the target app advertises `inputText`. Use a fresh snapshot of the focused editable UIKit field and verify the result in another snapshot. Ask the user to enter passwords and verification codes directly.
+When the target or capability is unavailable, report the blocker and wait for the developer to restore the target state.
 
 ## 4. Design consistency review
 

@@ -130,8 +130,8 @@ astrolabe capture-screenshot <app-id> --output /tmp/screen.png --source auto --j
 冻结快照；原生节点详情首次查询时读取实时 Runtime 状态，随后在该快照内缓存。
 截图和视觉对比命令始终使用最新页面。
 
-安装后的 MCP Server 会向 Codex、OpenCode 和 Claude Code 提供相同的能力。配套 Skill 指导 AI
-进行只读界面检查，并依据开发者提供的设计参考进行一致性验收。
+安装后的 MCP Server 会向 Codex、OpenCode 和 Claude Code 提供相同的能力。配套 Skill 指导 AI 进行只读设计验收，
+也会在用户明确要求时，对符合条件的 USB Debug App 执行 UIKit 交互测试。
 
 ### USB 真机上的 UIKit 操作
 

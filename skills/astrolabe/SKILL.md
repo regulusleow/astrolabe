@@ -49,6 +49,8 @@ Use `activate_control` only when the user requests an interaction test and `list
 3. Set a finite page deadline. After detach, take fresh snapshots until the page marker and expected content are visible in the same snapshot or the deadline expires. Repeat observation only.
 4. Report event dispatch, callback hits, and the page assertion independently. If the page assertion times out, preserve the last snapshot and the missing conditions.
 
+Use `input_text` when the user requests text input and the target app advertises `inputText`. Use a fresh snapshot of the focused editable UIKit field and verify the result in another snapshot. Ask the user to enter passwords and verification codes directly.
+
 ## 4. Design consistency review
 
 Confirm the design references, target UI state, and runtime environment before inspecting the current screen. Design references may include design tool files, images, annotations, visual specifications, design systems, or an accepted reference UI. If the runtime state does not match the acceptance target, follow the prerequisites and wait for the developer.

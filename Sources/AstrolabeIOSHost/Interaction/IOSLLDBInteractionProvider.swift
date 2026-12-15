@@ -18,7 +18,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         self.debugApp = debugApp
         descriptor = try InteractionProviderDescriptor(
             identifier: "astrolabe-ios-lldb", platform: .ios,
-            supportedDeviceKinds: [.physical], supportedActionKinds: [.activateControl]
+            supportedDeviceKinds: [.physical], supportedActionKinds: [.activateControl, .inputText]
         )
     }
 
@@ -26,7 +26,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         guard app.platform == .ios, app.connectionKind == "usb",
               app.applicationIdentifier == debugApp.identifier, app.capabilities.contains(.hierarchy),
               let pid = Int32(app.processIdentifier), pid > 0 else { return [] }
-        return [.activateControl]
+        return [.activateControl, .inputText]
     }
 
     func canHandle(target: InteractionTarget) -> Bool {
@@ -37,7 +37,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
     }
 
     func perform(_ request: InteractionRequest) throws -> InteractionResult {
-        guard request.action == .activateControl, canHandle(target: request.target),
+        guard descriptor.supportedActionKinds.contains(request.action.kind), canHandle(target: request.target),
               case .control(let control) = request.target.locator,
               let pid = Int32(request.target.processIdentifier), pid > 0 else {
             throw ControlActivationFailure("invalid_target", "The target must be an LLDB-enabled control on a USB iOS device")
@@ -52,9 +52,17 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         let receipt = directory.appendingPathComponent("response.json")
         let cancel = directory.appendingPathComponent("cancel")
         let started = directory.appendingPathComponent("dispatch-started")
+        let textURL = directory.appendingPathComponent("text.txt")
         try IOSLLDBControlScript.session.write(to: program, atomically: true, encoding: .utf8)
         try IOSLLDBControlScript.expression.write(to: expression, atomically: true, encoding: .utf8)
-        try IOSLLDBControlScript.callbackDiscovery.write(to: callbacks, atomically: true, encoding: .utf8)
+        if case .inputText(let text) = request.action {
+            try text.write(to: textURL, atomically: true, encoding: .utf8)
+            try IOSLLDBControlScript.textInput.write(
+                to: directory.appendingPathComponent("input.txt"), atomically: true, encoding: .utf8
+            )
+        } else {
+            try IOSLLDBControlScript.callbackDiscovery.write(to: callbacks, atomically: true, encoding: .utf8)
+        }
         try JSONEncoder().encode(IOSLLDBControlRequest(
             device: device.identifier, pid: pid, bundle: debugApp.identifier,
             className: control.className, identifier: control.identifier, label: control.label,
@@ -87,12 +95,13 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         }
         if FileManager.default.fileExists(atPath: started.path) {
             let diagnostic = "LLDB exited without reporting the execution result. Inspect the app before retrying."
+            let callback = request.action.kind == .activateControl
+                ? InteractionCallbackTrace(status: .incomplete, diagnostic: "LLDB exited before returning callback evidence")
+                : nil
             return InteractionResult(request: request, status: .uncertain, evidence: InteractionEvidence(
                 detached: false,
                 diagnostic: diagnostic,
-                callbackTrace: InteractionCallbackTrace(
-                    status: .incomplete, diagnostic: "LLDB exited before returning callback evidence"
-                )
+                callbackTrace: callback
             ))
         }
         throw ControlActivationFailure("lldb_unavailable", "LLDB exited before dispatching the event (status \(process.status))")

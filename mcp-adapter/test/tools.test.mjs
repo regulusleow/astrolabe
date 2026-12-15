@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { registerControlActivationTool, registerInspectorTools } from "../dist/tools.js";
+import { registerControlActivationTool, registerInspectorTools, registerTextInputTool } from "../dist/tools.js";
 
 const expectedToolNames = [
   "list_apps",
@@ -92,6 +92,25 @@ test("opt-in control activation forwards a single structured action and preserve
     "activate-control", "usb-app", "--snapshot-id", snapshotId, "--oid", "15", "--json"
   ] }]);
   assert.deepEqual(response.structuredContent.data, data);
+});
+
+test("opt-in text input uses stdin and keeps the value out of arguments and output", async () => {
+  const server = new FakeServer();
+  const calls = [];
+  const snapshotId = "11111111-1111-1111-1111-111111111111";
+  const text = "Insert only once\n🙂";
+  registerTextInputTool(server, "/tmp/astrolabe", async (_bin, args, options) => {
+    calls.push({ args, options });
+    return successResult({ status: "sent", detached: true });
+  });
+
+  const response = await server.handlers.get("input_text")({ appId: "usb-app", snapshotId, oid: "12", text });
+  assert.deepEqual(calls, [{
+    args: ["input-text", "usb-app", "--snapshot-id", snapshotId, "--oid", "12", "--json"],
+    options: { input: text }
+  }]);
+  assert.deepEqual(response.structuredContent.data, { status: "sent", detached: true });
+  assert.equal(server.configs.get("input_text").inputSchema.text.safeParse("🙂".repeat(4097)).success, false);
 });
 
 test("MCP tool descriptions expose discovery, snapshot, coordinate, and source contracts", () => {

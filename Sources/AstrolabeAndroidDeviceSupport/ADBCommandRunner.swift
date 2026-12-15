@@ -39,6 +39,7 @@ package struct ProcessADBCommandRunner: ADBCommandRunning {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["adb"] + arguments
+        process.standardInput = FileHandle.nullDevice
 
         let outputURL = temporaryURL(suffix: "stdout")
         let errorURL = temporaryURL(suffix: "stderr")

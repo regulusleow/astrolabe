@@ -1,11 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { InspectorResult } from "./inspector-cli.js";
+import type { InspectorResult, InspectorRunOptions } from "./inspector-cli.js";
 import { inspectorToolOutputSchema } from "./inspector-envelope.js";
 import { runInspector } from "./inspector-cli.js";
 import { toolResponse } from "./tool-response.js";
 
-export type InspectorRunner = (inspectorBin: string, args: string[]) => Promise<InspectorResult>;
+export type InspectorRunner = (inspectorBin: string, args: string[], options?: InspectorRunOptions) => Promise<InspectorResult>;
 
 const semanticRoleValues = [
   "avatar",
@@ -246,6 +246,33 @@ export function registerControlActivationTool(
     async ({ appId, snapshotId, oid }) => toolResponse(await inspectorRunner(inspectorBin, [
       "activate-control", appId, "--snapshot-id", snapshotId, "--oid", oid, "--json"
     ]))
+  );
+}
+
+export function registerTextInputTool(
+  server: McpServer,
+  inspectorBin: string,
+  inspectorRunner: InspectorRunner = runInspector
+): void {
+  server.registerTool(
+    "input_text",
+    {
+      title: "Insert Text in a Debug UIKit Field",
+      description: "Insert text once into an editable, focused UITextField or UITextView in an authorized USB iOS Debug app. Confirm inputText is listed for the app in list_apps. Use a fresh snapshot and the target's oid. Secure text, passwords, and one-time codes require manual entry. Verify the result with a fresh snapshot before deciding whether to retry.",
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+      inputSchema: {
+        appId: z.string().min(1).describe("USB iOS appId returned by list_apps"),
+        snapshotId: z.guid().describe("Fresh snapshotId containing the target text input"),
+        oid: z.string().min(1).describe("Native text input oid from the same snapshot"),
+        text: z.string().min(1).refine(value => Buffer.byteLength(value, "utf8") <= 16384, {
+          message: "Text must be at most 16384 UTF-8 bytes"
+        }).describe("Text to insert at the current selection in the focused input")
+      },
+      outputSchema: inspectorToolOutputSchema
+    },
+    async ({ appId, snapshotId, oid, text }) => toolResponse(await inspectorRunner(inspectorBin, [
+      "input-text", appId, "--snapshot-id", snapshotId, "--oid", oid, "--json"
+    ], { input: text }))
   );
 }
 

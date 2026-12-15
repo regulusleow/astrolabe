@@ -171,7 +171,7 @@ package struct CLICommandRunner {
                 hierarchyResolver: hierarchyResolver,
                 interactionRegistry: interactionRegistry
             ),
-            ControlActivationCommandGroup(
+            SnapshotInteractionCommandGroup(
                 service: resolvedService,
                 hierarchyResolver: hierarchyResolver,
                 interactionRegistry: interactionRegistry

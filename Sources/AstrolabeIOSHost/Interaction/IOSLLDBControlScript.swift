@@ -164,6 +164,8 @@ enum IOSLLDBControlScript {
 
 
     def execute(frame, request, directory, response):
+        text_path = directory / "text.txt"
+        text = text_path.read_bytes().decode("utf-8") if text_path.exists() else None
         options = lldb.SBExpressionOptions()
         options.SetLanguage(lldb.eLanguageTypeObjC_plus_plus)
         options.SetTimeoutInMicroSeconds(8_000_000)
@@ -181,6 +183,7 @@ enum IOSLLDBControlScript {
             X=str(request["frame"][0] + request["frame"][2] / 2),
             Y=str(request["frame"][1] + request["frame"][3] / 2),
             PORTRAIT="YES" if request["portrait"] else "NO",
+            INPUT="YES" if text is not None else "NO",
         )
         source = re.sub(
             r"ASTROLABE_([A-Z]+)", lambda match: replacements[match.group(1)],
@@ -201,8 +204,12 @@ enum IOSLLDBControlScript {
                 5: ("ambiguous_control", "Multiple controls match the target identity"),
                 6: ("control_disabled", "The target control is disabled or noninteractive"),
                 7: ("control_event_unavailable", "The target control has no touch-up-inside action"),
+                8: ("unsupported_text_input", "The target is neither a UITextField nor a UITextView"),
             }
             raise Refusal(*reasons.get(code, ("preflight_failed", "LLDB returned no control lookup result")))
+        if text is not None:
+            dispatch(frame, options, directory, response, text=text)
+            return
         observer = CallbackObserver(frame)
         try:
             observer.arm(frame, options, directory)
@@ -215,27 +222,49 @@ enum IOSLLDBControlScript {
                 observer.remove()
 
 
-    def dispatch(frame, options, directory, response):
+    def dispatch(frame, options, directory, response, text=None):
+        expression = (
+            "@import UIKit; [(UIControl *)$astrolabe_target sendActionsForControlEvents:UIControlEventTouchUpInside]; "
+            "$astrolabe_control_status = 0; $astrolabe_control_status"
+        )
+        if text is not None:
+            expression = (directory / "input.txt").read_text(encoding="utf-8").replace("ASTROLABE_TEXT", literal(text))
         verify_dispatch_connection(directory)
         (directory / "dispatch-started").touch()
         response["disposition"] = "unknown"
         # LLDB can count hits here while ignoring breakpoint stops inside the expression.
-        value = frame.EvaluateExpression(
-            "@import UIKit; [(UIControl *)$astrolabe_target sendActionsForControlEvents:UIControlEventTouchUpInside]; "
-            "$astrolabe_control_status = 0; $astrolabe_control_status", options
-        )
+        value = frame.EvaluateExpression(expression, options)
         error = value.GetError()
-        if error.GetType() == lldb.eErrorTypeExpression and error.GetError() in (
+        compile_failed = error.GetType() == lldb.eErrorTypeExpression and error.GetError() in (
             lldb.eExpressionParseError, lldb.eExpressionSetupError,
-        ):
+        )
+        if text is not None and not compile_failed:
+            compile_failed = re.search(r"^error: <user expression \d+>:\d+:\d+: ", str(error), re.M) is not None
+        if compile_failed:
             response["disposition"] = "rejected"
+            if text is not None:
+                raise Refusal("expression_compile_failed", "LLDB could not compile the text input expression")
             detail = next((line for line in str(error).splitlines() if line.startswith("error: <user expression")), "")
             raise Refusal("expression_compile_failed", ("LLDB could not compile the control expression " + detail).strip())
         if not value.IsValid() or value.GetError().Fail():
+            if text is not None:
+                raise RuntimeError("Could not confirm completion of text input. Inspect the app before retrying.")
             raise RuntimeError("Could not confirm completion of the control event: " + str(value.GetError()))
         code = value.GetValueAsSigned(-1)
         if code == 0:
             response["disposition"] = "sent"
+        elif text is not None:
+            refusals = {
+                1: ("focus_changed", "The text input is no longer the first responder in the foreground window"),
+                2: ("input_not_editable", "The text input is disabled or read-only"),
+                3: ("sensitive_input", "Secure text, password, and one-time-code inputs require manual entry"),
+                4: ("unsupported_text_input", "Could not verify the target's text input traits"),
+            }
+            reason = refusals.get(code)
+            if reason:
+                response["disposition"] = "rejected"
+                raise Refusal(*reason)
+            raise RuntimeError("LLDB returned an unrecognized text input result")
         else:
             raise RuntimeError("The LLDB expression returned an unrecognized result")
 
@@ -386,10 +415,20 @@ enum IOSLLDBControlScript {
                         [astrolabeMatches addObject:astrolabeView];
                     }
                 }
-                UIControl *astrolabeControl = [astrolabeMatches firstObject];
-                if ([astrolabeMatches count] == 1 && [astrolabeControl isKindOfClass:[UIControl class]] &&
-                    [astrolabeControl window] == astrolabeWindow) {
-                    if (![astrolabeControl isEnabled] || ![astrolabeControl isUserInteractionEnabled]) {
+                UIView *astrolabeView = [astrolabeMatches firstObject];
+                if ([astrolabeMatches count] == 1 && [astrolabeView window] == astrolabeWindow) {
+                    UIControl *astrolabeControl = (UIControl *)astrolabeView;
+                    if (ASTROLABE_INPUT) {
+                        if ([astrolabeView isKindOfClass:[UITextField class]] ||
+                            [astrolabeView isKindOfClass:[UITextView class]]) {
+                            $astrolabe_target = astrolabeView;
+                            astrolabeStatus = 0;
+                        } else {
+                            astrolabeStatus = 8;
+                        }
+                    } else if (![astrolabeView isKindOfClass:[UIControl class]]) {
+                        astrolabeStatus = 3;
+                    } else if (![astrolabeControl isEnabled] || ![astrolabeControl isUserInteractionEnabled]) {
                         astrolabeStatus = 6;
                     } else if (([astrolabeControl allControlEvents] & UIControlEventTouchUpInside) == 0) {
                         astrolabeStatus = 7;
@@ -401,6 +440,45 @@ enum IOSLLDBControlScript {
                     }
                 } else if ([astrolabeMatches count] > 1) {
                     astrolabeStatus = 5;
+                }
+            }
+        }
+        astrolabeStatus;
+    })
+    """#
+
+    static let textInput = #"""
+    @import UIKit;
+    @import ObjectiveC;
+    ({
+        using AstrolabeTextContentType = UITextContentType (*)(id, SEL);
+        using AstrolabeSecureText = BOOL (*)(id, SEL);
+        using AstrolabeInsertText = void (*)(id, SEL, NSString *);
+        UIView *astrolabeView = (UIView *)$astrolabe_target;
+        UIWindow *astrolabeWindow = [astrolabeView window];
+        int astrolabeStatus = 1;
+        if ([NSThread isMainThread] && [astrolabeView isFirstResponder] && [astrolabeWindow isKeyWindow] &&
+            [[astrolabeWindow windowScene] activationState] == UISceneActivationStateForegroundActive) {
+            BOOL astrolabeEditable = [astrolabeView isKindOfClass:[UITextField class]]
+                ? [(UITextField *)astrolabeView isEnabled] : [(UITextView *)astrolabeView isEditable];
+            if (!astrolabeEditable || ![astrolabeView isUserInteractionEnabled]) {
+                astrolabeStatus = 2;
+            } else if (![astrolabeView respondsToSelector:@selector(textContentType)] ||
+                ![astrolabeView respondsToSelector:@selector(isSecureTextEntry)] ||
+                ![astrolabeView respondsToSelector:@selector(insertText:)]) {
+                astrolabeStatus = 4;
+            } else {
+                // LLDB's imported declarations can omit methods inherited from UIKit protocols.
+                UITextContentType astrolabeContent = ((AstrolabeTextContentType)objc_msgSend)(
+                    astrolabeView, @selector(textContentType));
+                BOOL astrolabeSecure = ((AstrolabeSecureText)objc_msgSend)(astrolabeView, @selector(isSecureTextEntry));
+                if (astrolabeSecure || [astrolabeContent isEqualToString:UITextContentTypePassword] ||
+                    [astrolabeContent isEqualToString:UITextContentTypeNewPassword] ||
+                    [astrolabeContent isEqualToString:UITextContentTypeOneTimeCode]) {
+                    astrolabeStatus = 3;
+                } else {
+                    ((AstrolabeInsertText)objc_msgSend)(astrolabeView, @selector(insertText:), ASTROLABE_TEXT);
+                    astrolabeStatus = 0;
                 }
             }
         }

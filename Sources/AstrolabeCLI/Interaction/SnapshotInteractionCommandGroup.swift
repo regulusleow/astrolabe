@@ -1,5 +1,5 @@
 //
-//  ControlActivationCommandGroup.swift
+//  SnapshotInteractionCommandGroup.swift
 //  astrolabe
 //
 //  Created by 轩辕十四 on 2026/12/15.
@@ -8,6 +8,8 @@
 import Foundation
 
 package struct ControlActivationFailure: CLIErrorMetadataProviding, CustomStringConvertible {
+    /// Host failure reason without the command prefix.
+    package let code: String
     /// Stable failure identifier for the CLI envelope.
     package let errorCode: String
     /// Description of the failed precondition or action.
@@ -15,15 +17,17 @@ package struct ControlActivationFailure: CLIErrorMetadataProviding, CustomString
     /// Recovery that preserves the single-dispatch contract.
     package let errorRecoverySuggestion: String
 
-    package init(_ code: String, _ description: String) {
-        self.errorCode = "activate_control_\(code)"
+    package init(_ code: String, _ description: String, action: InteractionActionKind = .activateControl) {
+        self.code = code
+        let prefix = action == .inputText ? "input_text" : "activate_control"
+        self.errorCode = "\(prefix)_\(code)"
         self.description = description
         self.errorRecoverySuggestion = "Inspect the target app again and address the reported condition before deciding whether to retry"
     }
 }
 
-struct ControlActivationCommandGroup: CLICommandHandling {
-    let supportedCommands = ["activate-control"]
+struct SnapshotInteractionCommandGroup: CLICommandHandling {
+    let supportedCommands = ["activate-control", "input-text"]
     let service: any RuntimeApplicationDiscovering
     let hierarchyResolver: PageHierarchyResolver
     let interactionRegistry: InteractionRegistry?
@@ -31,11 +35,20 @@ struct ControlActivationCommandGroup: CLICommandHandling {
     private let extractor = HierarchyNodeExtractor()
 
     func run(command: String, arguments: [String]) throws -> CLICommandOutput {
+        let kind: InteractionActionKind = command == "input-text" ? .inputText : .activateControl
+        do {
+            return try perform(command: command, arguments: arguments, kind: kind)
+        } catch let error as ControlActivationFailure where kind == .inputText {
+            throw ControlActivationFailure(error.code, error.description, action: kind)
+        }
+    }
+
+    private func perform(command: String, arguments: [String], kind: InteractionActionKind) throws -> CLICommandOutput {
         guard arguments.count >= 2 else { throw CLIError.missingArgument("appId") }
         let appId = arguments[1]
-        let selectors = try parseSelectors(arguments.dropFirst(2).filter { $0 != "--json" })
+        let selectors = try parseSelectors(arguments.dropFirst(2).filter { $0 != "--json" }, command: command)
         guard let interactionRegistry else {
-            throw ControlActivationFailure("unavailable", "The Host has no control activation provider")
+            throw ControlActivationFailure("unavailable", "The Host has no interaction provider")
         }
         let snapshot = try hierarchyResolver.resolve(appId: appId, snapshotIdentifier: selectors.snapshot).snapshot
         let age = Date().timeIntervalSince(snapshot.createdAt)
@@ -48,8 +61,18 @@ struct ControlActivationCommandGroup: CLICommandHandling {
               app.platform == .ios, app.connectionKind == "usb" else {
             throw ControlActivationFailure("target_unavailable", "The USB iOS Runtime for this snapshot is unavailable")
         }
-        guard interactionRegistry.availableActions(for: app).contains(InteractionActionKind.activateControl.rawValue) else {
-            throw ControlActivationFailure("disabled", "Set ASTROLABE_IOS_LLDB_DEBUG_APP to enable control activation for this debug app")
+        guard interactionRegistry.availableActions(for: app).contains(kind.rawValue) else {
+            let actionName = kind == .inputText ? "text input" : "control activation"
+            throw ControlActivationFailure("disabled", "Set ASTROLABE_IOS_LLDB_DEBUG_APP to enable \(actionName) for this debug app")
+        }
+        let action: InteractionAction
+        if kind == .inputText {
+            action = .inputText(try readInputText())
+            guard Date().timeIntervalSince(snapshot.createdAt) <= 60 else {
+                throw ControlActivationFailure("stale_snapshot", "The interaction snapshot has expired")
+            }
+        } else {
+            action = .activateControl
         }
         let live = try hierarchyResolver.resolve(appId: appId, snapshotIdentifier: nil).snapshot
         guard expected == (try? control(in: live, oid: selectors.oid)),
@@ -62,7 +85,7 @@ struct ControlActivationCommandGroup: CLICommandHandling {
               snapshot.hierarchy["interfaceOrientation"] as? String == rawOrientation else {
             throw ControlActivationFailure("target_changed", "The target control, app process, or interface orientation changed")
         }
-        let request = try InteractionRequest(action: .activateControl, target: InteractionTarget(
+        let request = try InteractionRequest(action: action, target: InteractionTarget(
             appId: appId, deviceIdentifier: app.deviceId, deviceKind: .physical,
             processIdentifier: app.processIdentifier, observedAtUnixTime: live.createdAt.timeIntervalSince1970,
             orientation: orientation, viewport: InteractionViewport(width: viewport.width, height: viewport.height),
@@ -72,9 +95,18 @@ struct ControlActivationCommandGroup: CLICommandHandling {
         return CLICommandResponse.success(command: command, data: output(result, source: snapshot, oid: selectors.oid))
     }
 
-    private func parseSelectors(_ tail: [String]) throws -> (snapshot: String, oid: String) {
+    private func readInputText() throws -> String {
+        let maximumBytes = 16_384
+        let data = FileHandle.standardInput.readData(ofLength: maximumBytes + 1)
+        guard data.count <= maximumBytes, !data.isEmpty, let text = String(data: data, encoding: .utf8) else {
+            throw ControlActivationFailure("invalid_text", "Provide between 1 and \(maximumBytes) bytes of UTF-8 text on standard input")
+        }
+        return text
+    }
+
+    private func parseSelectors(_ tail: [String], command: String) throws -> (snapshot: String, oid: String) {
         guard tail.count == 4 else {
-            throw CLIError.invalidArgument("activate-control <appId> --snapshot-id <snapshotId> --oid <oid>")
+            throw CLIError.invalidArgument("\(command) <appId> --snapshot-id <snapshotId> --oid <oid>")
         }
         var values = [String: String]()
         for index in [0, 2] {
@@ -82,11 +114,11 @@ struct ControlActivationCommandGroup: CLICommandHandling {
             let value = tail[index + 1]
             guard key == "--snapshot-id" || key == "--oid", !value.isEmpty, !value.hasPrefix("--"),
                   values.updateValue(value, forKey: key) == nil else {
-                throw CLIError.invalidArgument("activate-control requires one --snapshot-id and one --oid")
+                throw CLIError.invalidArgument("\(command) requires one --snapshot-id and one --oid")
             }
         }
         guard let snapshot = values["--snapshot-id"], let oid = values["--oid"] else {
-            throw CLIError.invalidArgument("activate-control requires both selectors")
+            throw CLIError.invalidArgument("\(command) requires both selectors")
         }
         return (snapshot, oid)
     }

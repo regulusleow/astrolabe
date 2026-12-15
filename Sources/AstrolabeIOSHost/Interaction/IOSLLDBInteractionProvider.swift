@@ -56,7 +56,7 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
         try IOSLLDBControlScript.expression.write(to: expression, atomically: true, encoding: .utf8)
         try IOSLLDBControlScript.callbackDiscovery.write(to: callbacks, atomically: true, encoding: .utf8)
         try JSONEncoder().encode(IOSLLDBControlRequest(
-            device: device, pid: pid, bundle: debugApp.identifier,
+            device: device.identifier, pid: pid, bundle: debugApp.identifier,
             className: control.className, identifier: control.identifier, label: control.label,
             frame: [control.screenFrame.minX, control.screenFrame.minY, control.screenFrame.width, control.screenFrame.height],
             portrait: request.target.orientation == .portrait
@@ -66,7 +66,8 @@ struct IOSLLDBInteractionProvider: PlatformInteractionPerforming, InteractionCap
             arguments: ["lldb", "--no-lldbinit", "--no-use-colors", "--batch", debugApp.executable.path,
                         "-o", "command script import \(quoted(program.path))",
                         "-o", "astrolabe-activate-control \(quoted(payload.path))"],
-            timeout: 65, cancelURL: cancel
+            timeout: 65, cancelURL: cancel,
+            dispatchGate: IOSLLDBDispatchGate(directory: directory, isConnected: { devices.isConnected(device) })
         )
         if let data = try? Data(contentsOf: receipt),
            let response = try? JSONDecoder().decode(IOSLLDBControlResponse.self, from: data) {

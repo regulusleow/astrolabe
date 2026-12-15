@@ -7,6 +7,21 @@
 
 import Foundation
 
+struct IOSLLDBDispatchGate {
+    /// Private directory shared with the LLDB process.
+    let directory: URL
+    /// Checks that the original USBMux handle and serial are still connected.
+    let isConnected: () -> Bool
+
+    func resolveIfRequested() {
+        let request = directory.appendingPathComponent("dispatch-check")
+        guard FileManager.default.fileExists(atPath: request.path) else { return }
+        try? FileManager.default.removeItem(at: request)
+        let name = isConnected() ? "dispatch-approved" : "dispatch-refused"
+        try? Data().write(to: directory.appendingPathComponent(name), options: .atomic)
+    }
+}
+
 enum IOSLLDBProcess {
     struct Result {
         /// Exit status of the local tool or its terminating signal.
@@ -24,7 +39,8 @@ enum IOSLLDBProcess {
     }
 
     static func run(
-        executable: String, arguments: [String], timeout: TimeInterval, cancelURL: URL? = nil
+        executable: String, arguments: [String], timeout: TimeInterval, cancelURL: URL? = nil,
+        dispatchGate: IOSLLDBDispatchGate? = nil
     ) throws -> Result {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -53,7 +69,7 @@ enum IOSLLDBProcess {
             if interrupt != nil { signal(SIGINT, previousSignal) }
         }
         try process.run()
-        if completed.wait(timeout: .now() + timeout) == .timedOut {
+        if !waitForCompletion(completed, deadline: .now() + timeout, dispatchGate: dispatchGate) {
             if let cancelURL { try? Data().write(to: cancelURL, options: .atomic) }
             if completed.wait(timeout: .now() + (cancelURL == nil ? 0 : 8)) == .timedOut {
                 process.terminate()
@@ -64,5 +80,18 @@ enum IOSLLDBProcess {
             }
         }
         return Result(status: process.isRunning ? -1 : process.terminationStatus, stdout: try Data(contentsOf: stdoutURL))
+    }
+
+    private static func waitForCompletion(
+        _ completed: DispatchSemaphore, deadline: DispatchTime, dispatchGate: IOSLLDBDispatchGate?
+    ) -> Bool {
+        guard let dispatchGate else { return completed.wait(timeout: deadline) == .success }
+        while DispatchTime.now() < deadline {
+            if completed.wait(timeout: min(deadline, .now() + .milliseconds(20))) == .success {
+                return true
+            }
+            dispatchGate.resolveIfRequested()
+        }
+        return false
     }
 }

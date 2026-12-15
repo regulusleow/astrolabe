@@ -34,6 +34,19 @@ enum IOSLLDBControlScript {
             raise Refusal("cancelled", "Control activation was cancelled")
 
 
+    def verify_dispatch_connection(directory):
+        (directory / "dispatch-check").touch()
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            check_cancel(directory)
+            if (directory / "dispatch-refused").exists():
+                raise Refusal("usb_device_unavailable", "The target USB device disconnected before dispatch")
+            if (directory / "dispatch-approved").exists():
+                return
+            time.sleep(0.02)
+        raise Refusal("usb_device_unavailable", "Could not reverify the target USB device before dispatch")
+
+
     def attach(debugger, request):
         debugger.SetAsync(True)
         command(debugger, "device select " + request["device"])
@@ -203,6 +216,7 @@ enum IOSLLDBControlScript {
 
 
     def dispatch(frame, options, directory, response):
+        verify_dispatch_connection(directory)
         (directory / "dispatch-started").touch()
         response["disposition"] = "unknown"
         # LLDB can count hits here while ignoring breakpoint stops inside the expression.

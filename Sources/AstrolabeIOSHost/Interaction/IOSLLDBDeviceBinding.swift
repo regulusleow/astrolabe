@@ -36,12 +36,19 @@ struct IOSLLDBDebugApp {
     }
 }
 
+struct IOSLLDBBoundDevice {
+    /// CoreDevice identifier used to attach through LLDB.
+    let identifier: String
+    /// Original USBMux handle and serial required at dispatch.
+    let usbIdentity: USBMuxDeviceIdentity
+}
+
 struct IOSLLDBDeviceBinding {
     private let discovery = CoreUSBMuxDeviceDiscovery()
 
-    func resolveDevice(for target: InteractionTarget, bundleIdentifier: String) throws -> String {
+    func resolveDevice(for target: InteractionTarget, bundleIdentifier: String) throws -> IOSLLDBBoundDevice {
         let devices = try discovery.connectedDevices().filter { $0.deviceIdentifier == target.deviceIdentifier }
-        guard devices.count == 1, let serial = devices.first?.serialNumber, !serial.isEmpty else {
+        guard devices.count == 1, let usb = devices.first, let serial = usb.serialNumber, !serial.isEmpty else {
             throw ControlActivationFailure("usb_device_unavailable", "Could not uniquely identify the USB device running the target app")
         }
         let details = try query("details", device: serial)
@@ -72,7 +79,11 @@ struct IOSLLDBDeviceBinding {
               executableURL.deletingLastPathComponent().path == appURL.path else {
             throw ControlActivationFailure("process_mismatch", "CoreDevice could not verify that the PID belongs to the target development app")
         }
-        return identifier
+        return IOSLLDBBoundDevice(identifier: identifier, usbIdentity: usb)
+    }
+
+    func isConnected(_ device: IOSLLDBBoundDevice) -> Bool {
+        (try? discovery.connectedDevices().contains(device.usbIdentity)) == true
     }
 
     private func fileURL(_ value: Any?) -> URL? {
